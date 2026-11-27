@@ -19,13 +19,25 @@ interface Device {
 
 export default function AdminDashboard() {
   const [devices, setDevices] = useState<Device[]>([]);
+  const [clientCount, setClientCount] = useState(0);
+  const [session, setSession] = useState<{ role?: string; name?: string; username?: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/device')
+    fetch('/api/session')
       .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) setDevices(data);
+      .then((d) => {
+        if (d?.authenticated) setSession(d);
+      })
+      .catch(() => {});
+
+    Promise.all([
+      fetch('/api/device').then((r) => r.json()),
+      fetch('/api/clients').then((r) => r.json()).catch(() => []),
+    ])
+      .then(([devData, cliData]) => {
+        if (Array.isArray(devData)) setDevices(devData);
+        if (Array.isArray(cliData)) setClientCount(cliData.length);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -41,11 +53,12 @@ export default function AdminDashboard() {
   const expired = devices.filter((d) => d.expiresAt && new Date(d.expiresAt) < now).length;
 
   const cards = [
-    { label: 'Total Aparelhos (MACs)', value: totalDevices, color: '#3b82f6', icon: '📺', href: '/admin/devices' },
+    { label: 'Total Aparelhos (MAC)', value: totalDevices, color: '#a855f7', icon: '📺', href: '/admin/devices' },
+    { label: 'Clientes Xtream', value: clientCount, color: '#38bdf8', icon: '👥', href: '/admin/clients' },
     { label: 'Aparelhos Ativos', value: activeDevices, color: '#22c55e', icon: '⚡', href: '/admin/devices' },
     { label: 'Aguardando Lista', value: waitingList, color: '#eab308', icon: '⏳', href: '/admin/devices' },
     { label: 'Vencendo em 7 dias', value: expiringSoon, color: '#f97316', icon: '⏰', href: '/admin/devices' },
-    { label: 'Vencidos / Expirados', value: expired, color: '#ef4444', icon: '🚫', href: '/admin/devices' },
+    { label: 'Vencidos', value: expired, color: '#ef4444', icon: '🚫', href: '/admin/devices' },
   ];
 
   const getExpiryBadge = (expiresAt: string | null) => {
@@ -78,36 +91,55 @@ export default function AdminDashboard() {
 
   return (
     <div className="max-w-6xl w-full">
-      {/* Header */}
+      {/* Header com Saudação Personalizada */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-black tracking-tight flex items-center gap-2">
-            <span>📊</span> Dashboard Geral
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-2">
+              <span>📊</span> Dashboard
+            </h1>
+            {session && (
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                session.role === 'admin'
+                  ? 'bg-purple-950/60 text-purple-300 border-purple-700/50'
+                  : 'bg-emerald-950/60 text-emerald-300 border-emerald-700/50'
+              }`}>
+                {session.role === 'admin' ? '🛡️ Administrador Master' : '🤝 Revendedor'}
+              </span>
+            )}
+          </div>
           <p className="text-gray-400 text-xs md:text-sm mt-1">
-            Monitoramento de conexões, aparelhos conectados e controle de validades em tempo real.
+            {session?.name ? `Olá, ${session.name}! ` : ''}Monitoramento de conexões, aparelhos conectados e controle de validades em tempo real.
           </p>
         </div>
 
-        <Link
-          href="/admin/devices"
-          className="bg-[#a855f7] hover:bg-[#9333ea] text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-purple-900/40 transition-all flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <span>📺</span> Gerenciar Ativações MAC
-        </Link>
+        <div className="flex flex-wrap gap-2.5">
+          <Link
+            href="/admin/clients"
+            className="bg-[#1f1a2e] hover:bg-[#2e2448] text-purple-300 border border-purple-800/60 px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>👥</span> Clientes Xtream
+          </Link>
+          <Link
+            href="/admin/devices"
+            className="bg-[#a855f7] hover:bg-[#9333ea] text-white px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm shadow-lg shadow-purple-900/40 transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>📺</span> Ativações MAC
+          </Link>
+        </div>
       </div>
 
       {/* Cards de Métricas */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 mb-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
         {cards.map((c) => (
           <Link
             key={c.label}
             href={c.href}
-            className="bg-[#141414] border border-[#222] hover:border-[#444] rounded-2xl p-4 transition-all shadow-md group flex flex-col justify-between"
+            className="bg-[#141414] border border-[#222] hover:border-[#a855f7]/40 rounded-2xl p-4 transition-all shadow-md group flex flex-col justify-between"
           >
             <div className="flex items-center justify-between">
-              <span className="text-2xl">{c.icon}</span>
-              <span className="text-[11px] text-gray-500 font-bold uppercase tracking-wider group-hover:text-white transition-colors">
+              <span className="text-xl">{c.icon}</span>
+              <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider group-hover:text-purple-400 transition-colors">
                 Ver →
               </span>
             </div>
@@ -115,7 +147,7 @@ export default function AdminDashboard() {
               <div className="text-2xl font-black text-white" style={{ color: c.color }}>
                 {loading ? '...' : c.value}
               </div>
-              <div className="text-gray-400 text-xs font-semibold mt-0.5 truncate">{c.label}</div>
+              <div className="text-gray-400 text-[11px] font-semibold mt-0.5 truncate">{c.label}</div>
             </div>
           </Link>
         ))}

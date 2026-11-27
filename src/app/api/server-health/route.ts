@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireAdminRequest } from '@/lib/admin-session';
+import { requireMasterRequest } from '@/lib/admin-session';
 
 export async function POST(req: Request) {
-  const unauthorized = await requireAdminRequest();
+  const unauthorized = await requireMasterRequest();
   if (unauthorized) return unauthorized;
   try {
     const { url } = await req.json();

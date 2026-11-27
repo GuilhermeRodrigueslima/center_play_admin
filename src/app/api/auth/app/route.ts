@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { ensureResellerSchema, isResellerActive } from '@/lib/reseller-schema';
 
 export async function POST(req: Request) {
   try {
@@ -12,34 +13,54 @@ export async function POST(req: Request) {
 
     const cleanUser = String(username).trim();
     const cleanPass = String(password).trim();
+    await ensureResellerSchema();
 
     // 1. Procura na tabela Client (acesso cadastrado manualmente pelo admin)
     const clients = await sql`
       SELECT * FROM "Client"
-      WHERE "username" = ${cleanUser} AND "password" = ${cleanPass} AND "isActive" = true
-        AND ("expiresAt" IS NULL OR "expiresAt" >= NOW())
+      WHERE "username" = ${cleanUser}
       LIMIT 1
     `;
 
     if (clients.length > 0) {
+      const client = clients[0];
+      if (client.password !== cleanPass) return NextResponse.json({ error: 'Usuário ou senha incorretos.', code: 'INVALID_CREDENTIALS' }, { status: 401 });
+      if (client.isActive !== true) return NextResponse.json({ error: 'Esta conta está suspensa pelo administrador.', code: 'CLIENT_DISABLED' }, { status: 403 });
+      const clientExpiry = client.expiresAt == null ? null : new Date(client.expiresAt).getTime();
+      if (clientExpiry !== null && (!Number.isFinite(clientExpiry) || clientExpiry < Date.now())) {
+        return NextResponse.json({ error: 'A assinatura desta conta expirou.', code: 'CLIENT_EXPIRED' }, { status: 403 });
+      }
+      if (!(await isResellerActive(client.resellerId))) {
+        return NextResponse.json({ error: 'O acesso do revendedor está suspenso. Contate o administrador.', code: 'RESELLER_SUSPENDED' }, { status: 403 });
+      }
       return NextResponse.json({
-        xtreamUrl: clients[0].xtreamUrl,
-        expiresAt: clients[0].expiresAt ?? null,
+        xtreamUrl: client.xtreamUrl,
+        expiresAt: client.expiresAt ?? null,
       });
     }
 
     // 2. Procura na tabela Device
     const devices = await sql`
       SELECT * FROM "Device"
-      WHERE "username" = ${cleanUser} AND "password" = ${cleanPass} AND "isActive" = true
-        AND ("expiresAt" IS NULL OR "expiresAt" >= NOW())
+      WHERE "username" = ${cleanUser}
       LIMIT 1
     `;
 
-    if (devices.length > 0 && devices[0].xtreamUrl) {
+    if (devices.length > 0) {
+      const device = devices[0];
+      if (device.password !== cleanPass) return NextResponse.json({ error: 'Usuário ou senha incorretos.', code: 'INVALID_CREDENTIALS' }, { status: 401 });
+      if (device.isActive !== true) return NextResponse.json({ error: 'Dispositivo bloqueado pelo administrador.', code: 'DEVICE_DISABLED' }, { status: 403 });
+      const deviceExpiry = device.expiresAt == null ? null : new Date(device.expiresAt).getTime();
+      if (deviceExpiry !== null && (!Number.isFinite(deviceExpiry) || deviceExpiry < Date.now())) {
+        return NextResponse.json({ error: 'A assinatura deste dispositivo expirou.', code: 'DEVICE_EXPIRED' }, { status: 403 });
+      }
+      if (!(await isResellerActive(device.resellerId))) {
+        return NextResponse.json({ error: 'O acesso do revendedor está suspenso. Contate o administrador.', code: 'RESELLER_SUSPENDED' }, { status: 403 });
+      }
+      if (!device.xtreamUrl) return NextResponse.json({ error: 'Este dispositivo ainda não possui uma lista configurada.', code: 'DEVICE_NOT_CONFIGURED' }, { status: 403 });
       return NextResponse.json({
-        xtreamUrl: devices[0].xtreamUrl,
-        expiresAt: devices[0].expiresAt ?? null,
+        xtreamUrl: device.xtreamUrl,
+        expiresAt: device.expiresAt ?? null,
       });
     }
 

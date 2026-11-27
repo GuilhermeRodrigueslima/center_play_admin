@@ -64,6 +64,27 @@ export default function DevicesPage() {
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'waiting' | 'expired'>('all');
+
+  const addDaysToExpiry = (days: number) => {
+    const base = form.expiresAt ? new Date(form.expiresAt) : new Date();
+    const target = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+    setForm((prev) => ({ ...prev, expiresAt: target.toISOString().slice(0, 10) }));
+  };
+
+  const copyWhatsApp = (d: Device) => {
+    const exp = d.expiresAt ? new Date(d.expiresAt).toLocaleDateString('pt-BR') : 'Sem validade definida';
+    const msg = `📺 *SUA ATIVAÇÃO CENTER PLAY ESTÁ PRONTA!*\n\n` +
+      `👤 *Aparelho:* ${d.name || 'Smart TV / TV Box'}\n` +
+      `🔑 *MAC:* ${d.macAddress}\n` +
+      `📅 *Validade:* ${exp}\n` +
+      `⚡ *Status:* Ativo e Pronto para Uso\n\n` +
+      `✨ *Como acessar:*\n` +
+      `Basta abrir o aplicativo Center Play no seu aparelho que a programação já foi liberada!\n\n` +
+      `Bom divertimento! 🍿🎬`;
+    navigator.clipboard.writeText(msg);
+    alert('Mensagem copiada para a área de transferência! Cole no WhatsApp do seu cliente.');
+  };
 
   // Medidor de latência e velocidade dos servidores
   const [latencies, setLatencies] = useState<Record<string, { latencyMs: number; statusCategory: string; error?: string }>>({});
@@ -196,18 +217,24 @@ export default function DevicesPage() {
     if (!form.macAddress.trim()) return alert('Informe o MAC Address');
 
     try {
+      let response: Response;
       if (editingDevice) {
-        await fetch(`/api/device/${editingDevice.id}`, {
+        response = await fetch(`/api/device/${editingDevice.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(form),
         });
       } else {
-        await fetch('/api/device', {
+        response = await fetch('/api/device', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(form),
         });
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || 'Não foi possível salvar o dispositivo');
+        return;
       }
       setModalOpen(false);
       fetchDevices();
@@ -255,12 +282,22 @@ export default function DevicesPage() {
     else setSelectedIds(filtered.map((d) => d.id));
   };
 
-  const filtered = devices.filter(
-    (d) =>
+  const now = new Date();
+  const filtered = devices.filter((d) => {
+    const matchesSearch =
       d.macAddress.toLowerCase().includes(search.toLowerCase()) ||
       (d.name && d.name.toLowerCase().includes(search.toLowerCase())) ||
-      (d.username && d.username.toLowerCase().includes(search.toLowerCase()))
-  );
+      (d.username && d.username.toLowerCase().includes(search.toLowerCase()));
+    if (!matchesSearch) return false;
+
+    const isActivated = Boolean(d.xtreamUrl && d.username && d.password);
+    const isExpired = Boolean(d.expiresAt && new Date(d.expiresAt) < now);
+
+    if (statusFilter === 'active') return isActivated && !isExpired && d.isActive;
+    if (statusFilter === 'waiting') return !isActivated;
+    if (statusFilter === 'expired') return isExpired;
+    return true;
+  });
 
   return (
     <div className="w-full">
@@ -300,8 +337,8 @@ export default function DevicesPage() {
         </div>
       </div>
 
-      {/* Busca */}
-      <div className="mb-5">
+      {/* Busca e Filtros */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
         <input
           type="text"
           placeholder="🔍 Buscar por MAC, Nome ou Usuário..."
@@ -309,6 +346,44 @@ export default function DevicesPage() {
           onChange={(e) => setSearch(e.target.value)}
           className="w-full md:max-w-md px-4 py-3 bg-[#161616] border border-[#2e2e2e] rounded-xl text-white text-sm focus:outline-none focus:border-[#a855f7] transition-colors"
         />
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'all' ? 'bg-[#a855f7] text-white shadow-md shadow-purple-900/30' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Todos ({devices.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('active')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'active' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/30' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Ativos ({devices.filter((d) => d.xtreamUrl && d.username && (!d.expiresAt || new Date(d.expiresAt) >= now) && d.isActive).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('waiting')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'waiting' ? 'bg-amber-600 text-white shadow-md shadow-amber-900/30' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Aguardando ({devices.filter((d) => !d.xtreamUrl || !d.username).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('expired')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'expired' ? 'bg-red-600 text-white shadow-md shadow-red-900/30' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Vencidos ({devices.filter((d) => d.expiresAt && new Date(d.expiresAt) < now).length})
+          </button>
+        </div>
       </div>
 
       {/* Visão Mobile: Lista de Cards Elegantes (Zero Zoom Necessário!) */}
@@ -394,6 +469,13 @@ export default function DevicesPage() {
                 </div>
 
                 <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => copyWhatsApp(d)}
+                    className="bg-emerald-950/60 hover:bg-emerald-900 text-emerald-400 border border-emerald-800 font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1 transition-colors"
+                    title="Copiar dados para WhatsApp"
+                  >
+                    📱 Zap
+                  </button>
                   <button
                     onClick={() => openEditModal(d)}
                     className="flex-1 bg-[#2563eb] hover:bg-blue-600 text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors"
@@ -522,6 +604,13 @@ export default function DevicesPage() {
                     <td className="p-4 text-right">
                       <div className="flex gap-2 justify-end">
                         <button
+                          onClick={() => copyWhatsApp(d)}
+                          className="bg-emerald-950/60 hover:bg-emerald-900 text-emerald-400 border border-emerald-800 font-bold py-1.5 px-2.5 rounded-lg text-xs transition-colors"
+                          title="Copiar dados formatados para enviar no WhatsApp"
+                        >
+                          📱 Zap
+                        </button>
+                        <button
                           onClick={() => openEditModal(d)}
                           className="bg-[#2563eb] hover:bg-blue-600 text-white font-bold py-1.5 px-3 rounded-lg text-xs transition-colors"
                         >
@@ -584,13 +673,17 @@ export default function DevicesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-400 mb-1">Device Key</label>
+                  <label className="block text-xs text-gray-400 mb-1">Device Key *</label>
                   <input
                     type="text"
+                    required
+                    pattern="(?:[A-Fa-f0-9]{64}|[0-9]{6})"
+                    title="Copie a chave exibida no app (normalmente 64 caracteres hexadecimais)."
                     value={form.deviceKey}
                     onChange={(e) => setForm({ ...form, deviceKey: e.target.value })}
                     className="w-full px-3 py-2.5 bg-[#222] border border-[#444] rounded-lg text-white text-sm"
                   />
+                  <p className="mt-1 text-[10px] text-gray-500">Use a chave mostrada junto ao MAC na tela inicial do app; não gere outra.</p>
                 </div>
               </div>
 
@@ -643,7 +736,32 @@ export default function DevicesPage() {
               </div>
 
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Vencimento</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs text-gray-400">Vencimento</label>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => addDaysToExpiry(30)}
+                      className="text-[10px] font-bold px-2 py-0.5 bg-[#2a133f] hover:bg-[#3d1a5c] text-purple-300 rounded border border-[#5d278b]"
+                    >
+                      +30d
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addDaysToExpiry(90)}
+                      className="text-[10px] font-bold px-2 py-0.5 bg-[#2a133f] hover:bg-[#3d1a5c] text-purple-300 rounded border border-[#5d278b]"
+                    >
+                      +90d
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addDaysToExpiry(365)}
+                      className="text-[10px] font-bold px-2 py-0.5 bg-[#2a133f] hover:bg-[#3d1a5c] text-purple-300 rounded border border-[#5d278b]"
+                    >
+                      +1 ano
+                    </button>
+                  </div>
+                </div>
                 <input
                   type="date"
                   value={form.expiresAt}

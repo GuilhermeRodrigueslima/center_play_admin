@@ -10,6 +10,7 @@ export type DeviceRecord = {
   password?: string | null;
   isActive: boolean;
   expiresAt?: string | Date | null;
+  resellerId?: string | null;
   [key: string]: unknown;
 };
 

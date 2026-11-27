@@ -8,11 +8,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const { id } = await params;
     const body = await req.json();
-    const { name, xtreamUrl, username, password, isActive, expiresAt, notes } = body;
+    const { deviceKey, name, xtreamUrl, username, password, isActive, expiresAt, notes } = body;
+    const cleanDeviceKey = typeof deviceKey === 'string' ? deviceKey.trim() : '';
+    if (!/^(?:[a-f0-9]{64}|\d{6})$/i.test(cleanDeviceKey)) {
+      return NextResponse.json({ error: 'Informe a chave real exibida no app (64 caracteres hexadecimais; aceita chave legada de 6 dígitos).' }, { status: 400 });
+    }
     const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
     const devices = session.role === 'master'
-      ? await sql`UPDATE "Device" SET "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} RETURNING *`
-      : await sql`UPDATE "Device" SET "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} AND "resellerId" = ${session.resellerId ?? ''} RETURNING *`;
+      ? await sql`UPDATE "Device" SET "deviceKey" = ${cleanDeviceKey}, "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} RETURNING *`
+      : await sql`UPDATE "Device" SET "deviceKey" = ${cleanDeviceKey}, "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} AND "resellerId" = ${session.resellerId ?? ''} RETURNING *`;
     if (!devices[0]) return NextResponse.json({ error: 'Dispositivo não encontrado neste acesso' }, { status: 404 });
     return NextResponse.json(devices[0]);
   } catch (error: any) {

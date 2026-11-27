@@ -1,55 +1,46 @@
 import { NextResponse } from 'next/server';
-import { sql } from '@/lib/db';
 import { authenticateOrRegisterDevice, type DeviceRecord } from '@/lib/device-auth';
+import { isResellerActive } from '@/lib/reseller-schema';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { macAddress, deviceKey, legacyDeviceKey, expiresAt } = body as {
+    const { macAddress, deviceKey, legacyDeviceKey } = body as {
       macAddress: string;
       deviceKey: string;
       legacyDeviceKey?: string;
-      expiresAt?: string | null;
     };
 
-    let device: DeviceRecord | null = await authenticateOrRegisterDevice({ macAddress, deviceKey, legacyDeviceKey });
+    const device: DeviceRecord | null = await authenticateOrRegisterDevice({ macAddress, deviceKey, legacyDeviceKey });
     if (!device) {
       return NextResponse.json({ error: 'Invalid device credentials' }, { status: 401 });
-    }
-
-    if (expiresAt) {
-      // Se o app enviou a validade puxada do servidor Xtream, salva no banco!
-      try {
-        const expIso = new Date(expiresAt).toISOString();
-        const updated = await sql`
-          UPDATE "Device" SET "lastSeenAt" = NOW(), "expiresAt" = ${expIso} WHERE "id" = ${String(device.id)} RETURNING *
-        `;
-        device = updated[0] as DeviceRecord;
-      } catch (_) {
-        await sql`UPDATE "Device" SET "lastSeenAt" = NOW() WHERE "id" = ${device.id}`;
-      }
-    }
-
-    if (!device) {
-      return NextResponse.json({ error: 'Device not found' }, { status: 404 });
     }
 
     if (!device.isActive) {
       return NextResponse.json({
         activated: false,
         macAddress: device.macAddress,
-        deviceKey: device.deviceKey,
         error: 'Dispositivo bloqueado pelo administrador.',
-      });
+        code: 'DEVICE_DISABLED',
+      }, { status: 403 });
     }
 
-    if (device.expiresAt && new Date(device.expiresAt) < new Date()) {
+    if (!(await isResellerActive(device.resellerId))) {
+      return NextResponse.json({
+        activated: false,
+        error: 'O acesso do revendedor está suspenso. Contate o administrador.',
+        code: 'RESELLER_SUSPENDED',
+      }, { status: 403 });
+    }
+
+    const expiry = device.expiresAt == null ? null : new Date(device.expiresAt).getTime();
+    if (expiry !== null && (!Number.isFinite(expiry) || expiry < Date.now())) {
       return NextResponse.json({
         activated: false,
         macAddress: device.macAddress,
-        deviceKey: device.deviceKey,
         error: 'Assinatura expirada. Contate o suporte para renovar.',
-      });
+        code: 'DEVICE_EXPIRED',
+      }, { status: 403 });
     }
 
     const hasCredentials = Boolean(device.xtreamUrl && device.username && device.password);

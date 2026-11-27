@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { requireAdminRequest } from '@/lib/admin-session';
+import { getPanelSession } from '@/lib/admin-session';
 
 export async function POST(req: Request) {
   try {
@@ -40,15 +40,13 @@ export async function POST(req: Request) {
 }
 
 export async function GET() {
-  const unauthorized = await requireAdminRequest();
-  if (unauthorized) return unauthorized;
+  const session = await getPanelSession();
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const onlineThreshold = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const onlineDevices = await sql`
-      SELECT * FROM "Device"
-      WHERE "lastSeenAt" >= ${onlineThreshold}
-      ORDER BY "lastSeenAt" DESC
-    `;
+    const onlineDevices = session.role === 'master'
+      ? await sql`SELECT * FROM "Device" WHERE "lastSeenAt" >= ${onlineThreshold} ORDER BY "lastSeenAt" DESC`
+      : await sql`SELECT * FROM "Device" WHERE "lastSeenAt" >= ${onlineThreshold} AND "resellerId" = ${session.resellerId ?? ''} ORDER BY "lastSeenAt" DESC`;
 
     return NextResponse.json(onlineDevices);
   } catch (error: any) {

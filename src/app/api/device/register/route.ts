@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateOrRegisterDevice } from '@/lib/device-auth';
+import { isResellerActive } from '@/lib/reseller-schema';
 
 export async function POST(req: Request) {
   try {
@@ -14,6 +15,16 @@ export async function POST(req: Request) {
     const device = await authenticateOrRegisterDevice({ macAddress, deviceKey, legacyDeviceKey, name });
     if (!device) {
       return NextResponse.json({ error: 'Invalid device credentials' }, { status: 401 });
+    }
+    const resellerActive = await isResellerActive(device.resellerId);
+    const expiry = device.expiresAt == null ? null : new Date(device.expiresAt).getTime();
+    const expired = expiry !== null && (!Number.isFinite(expiry) || expiry < Date.now());
+    if (!device.isActive || expired || !resellerActive) {
+      return NextResponse.json({
+        activated: false,
+        error: !device.isActive ? 'Dispositivo bloqueado pelo administrador.' : expired ? 'Assinatura expirada. Contate o suporte para renovar.' : 'O acesso do revendedor está suspenso. Contate o administrador.',
+        code: !device.isActive ? 'DEVICE_DISABLED' : expired ? 'DEVICE_EXPIRED' : 'RESELLER_SUSPENDED',
+      }, { status: 403 });
     }
     const isConfigured = Boolean(
       device.xtreamUrl &&

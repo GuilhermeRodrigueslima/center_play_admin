@@ -23,14 +23,19 @@ export async function POST(req: Request) {
     const { macAddress, deviceKey, name, xtreamUrl, username, password, expiresAt, notes } = body;
     if (!macAddress) return NextResponse.json({ error: 'macAddress is required' }, { status: 400 });
     const cleanMac = String(macAddress).toUpperCase().trim();
-    const safeKey = typeof deviceKey === 'string' && /^[a-f0-9]{64}$/i.test(deviceKey) ? deviceKey : crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+    const cleanDeviceKey = typeof deviceKey === 'string' ? deviceKey.trim() : '';
+    if (!/^(?:[a-f0-9]{64}|\d{6})$/i.test(cleanDeviceKey)) {
+      return NextResponse.json({ error: 'Informe a chave real exibida no app (64 caracteres hexadecimais; aceita chave legada de 6 dígitos).' }, { status: 400 });
+    }
     const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
     const owner = session.role === 'master' ? null : session.resellerId;
     const rows = await sql`
       INSERT INTO "Device" ("id", "macAddress", "deviceKey", "name", "xtreamUrl", "username", "password", "expiresAt", "notes", "resellerId", "isActive", "createdAt", "updatedAt", "lastSeenAt")
-      VALUES (${crypto.randomUUID()}, ${cleanMac}, ${safeKey}, ${name || 'Smart TV / TV Box'}, ${xtreamUrl || ''}, ${username || ''}, ${password || ''}, ${expDate}, ${notes || ''}, ${owner}, true, NOW(), NOW(), NOW())
-      ON CONFLICT ("macAddress") DO UPDATE SET "name" = EXCLUDED."name", "xtreamUrl" = EXCLUDED."xtreamUrl", "username" = EXCLUDED."username", "password" = EXCLUDED."password", "expiresAt" = EXCLUDED."expiresAt", "notes" = EXCLUDED."notes", "resellerId" = COALESCE("Device"."resellerId", EXCLUDED."resellerId"), "isActive" = true, "updatedAt" = NOW()
+      VALUES (${crypto.randomUUID()}, ${cleanMac}, ${cleanDeviceKey}, ${name || 'Smart TV / TV Box'}, ${xtreamUrl || ''}, ${username || ''}, ${password || ''}, ${expDate}, ${notes || ''}, ${owner}, true, NOW(), NOW(), NOW())
+      ON CONFLICT ("macAddress") DO UPDATE SET "deviceKey" = EXCLUDED."deviceKey", "name" = EXCLUDED."name", "xtreamUrl" = EXCLUDED."xtreamUrl", "username" = EXCLUDED."username", "password" = EXCLUDED."password", "expiresAt" = EXCLUDED."expiresAt", "notes" = EXCLUDED."notes", "resellerId" = COALESCE("Device"."resellerId", EXCLUDED."resellerId"), "updatedAt" = NOW()
+      WHERE ${session.role === 'master'} OR "Device"."resellerId" IS NULL OR "Device"."resellerId" = ${owner ?? ''}
       RETURNING *`;
+    if (rows.length === 0) return NextResponse.json({ error: 'Este dispositivo pertence a outro revendedor e não pode ser alterado.' }, { status: 403 });
     return NextResponse.json(rows[0]);
   } catch (error: any) {
     return NextResponse.json({ error: error?.message || 'Database error' }, { status: 500 });

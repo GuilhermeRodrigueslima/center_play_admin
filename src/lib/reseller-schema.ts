@@ -26,3 +26,12 @@ export function ensureResellerSchema() {
   }
   return schemaReady;
 }
+
+export async function isResellerActive(resellerId?: string | null) {
+  if (!resellerId) return true;
+  await ensureResellerSchema();
+  const rows = await sql`
+    SELECT "isActive" FROM "Reseller" WHERE "id" = ${resellerId} LIMIT 1
+  `;
+  return rows[0]?.isActive === true;
+}

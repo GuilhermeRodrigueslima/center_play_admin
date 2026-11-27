@@ -60,28 +60,41 @@ function parseM3uLink(rawUrl: string) {
   return null;
 }
 
-function Badge({ active }: { active: boolean }) {
+function Badge({ active, expired }: { active: boolean; expired?: boolean }) {
+  if (expired) {
+    return (
+      <span style={{
+        display: 'inline-block', padding: '3px 12px', borderRadius: '20px',
+        fontSize: '0.75rem', fontWeight: 700,
+        background: '#7f1d1d', color: '#f87171',
+      }}>
+        Vencido
+      </span>
+    );
+  }
   return (
     <span style={{
       display: 'inline-block', padding: '3px 12px', borderRadius: '20px',
       fontSize: '0.75rem', fontWeight: 700,
-      background: active ? '#166534' : '#7f1d1d',
+      background: active ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
       color: active ? '#4ade80' : '#f87171',
+      border: `1px solid ${active ? 'rgba(74, 222, 128, 0.3)' : 'rgba(248, 113, 113, 0.3)'}`,
     }}>
-      {active ? 'Ativo' : 'Inativo'}
+      {active ? '● Ativo' : '● Inativo'}
     </span>
   );
 }
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '10px 12px', background: '#1a1a1a',
-  border: '1px solid #333', borderRadius: '8px', color: '#fff',
+  width: '100%', padding: '10px 12px', background: '#161616',
+  border: '1px solid #2e2e2e', borderRadius: '8px', color: '#fff',
   fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box',
 };
 const labelStyle: React.CSSProperties = { color: '#aaa', fontSize: '0.82rem', display: 'block', marginBottom: '5px' };
-const btnRed: React.CSSProperties = {
+const btnPurple: React.CSSProperties = {
   background: '#a855f7', color: '#fff', border: 'none', borderRadius: '8px',
   padding: '10px 20px', fontWeight: 700, cursor: 'pointer', fontSize: '0.88rem',
+  boxShadow: '0 4px 14px rgba(168, 85, 247, 0.3)',
 };
 const btnGray: React.CSSProperties = {
   background: '#1a1a1a', color: '#ccc', border: '1px solid #333', borderRadius: '8px',
@@ -90,8 +103,8 @@ const btnGray: React.CSSProperties = {
 
 function ModalOverlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: '#111', border: '1px solid #333', borderRadius: '14px', padding: '32px', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#121216', border: '1px solid #2e2e38', borderRadius: '16px', padding: '28px', width: '100%', maxWidth: '520px', maxHeight: '90vh', overflowY: 'auto' }}>
         {children}
       </div>
     </div>
@@ -99,7 +112,7 @@ function ModalOverlay({ children, onClose }: { children: React.ReactNode; onClos
 }
 
 function ModalTitle({ children }: { children: React.ReactNode }) {
-  return <h2 style={{ color: '#fff', fontSize: '1.2rem', fontWeight: 800, margin: '0 0 24px' }}>{children}</h2>;
+  return <h2 style={{ color: '#fff', fontSize: '1.25rem', fontWeight: 800, margin: '0 0 20px' }}>{children}</h2>;
 }
 
 function FormField({ label, value, onChange, type = 'text', placeholder = '' }: {
@@ -118,6 +131,7 @@ export default function ClientsPage() {
   const [filtered, setFiltered] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'inactive'>('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const [showAddModal, setShowAddModal] = useState(false);
@@ -134,9 +148,38 @@ export default function ClientsPage() {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
 
+  const now = new Date();
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3000);
+  };
+
+  const copyWhatsApp = (c: Client) => {
+    const exp = c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : 'Sem validade definida';
+    const msg = `📺 *SUAS CREDENCIAIS CENTER PLAY!*\n\n` +
+      `👤 *Cliente:* ${c.name || c.username}\n` +
+      `🔗 *Servidor:* ${c.xtreamUrl}\n` +
+      `👤 *Usuário:* ${c.username}\n` +
+      `🔑 *Senha:* ${c.password}\n` +
+      `📅 *Validade:* ${exp}\n\n` +
+      `✨ *Como acessar:*\n` +
+      `Abra o aplicativo Center Play e entre com Usuário e Senha acima.\n\n` +
+      `Bom divertimento! 🍿🎬`;
+    navigator.clipboard.writeText(msg);
+    showToast('Dados copiados para o WhatsApp!');
+  };
+
+  const addDaysToExpiry = (days: number, isEdit: boolean) => {
+    const current = isEdit ? editForm.expiresAt : addForm.expiresAt;
+    const base = current ? new Date(current) : new Date();
+    const target = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+    const dateStr = target.toISOString().slice(0, 10);
+    if (isEdit) {
+      setEditForm(prev => ({ ...prev, expiresAt: dateStr }));
+    } else {
+      setAddForm(prev => ({ ...prev, expiresAt: dateStr }));
+    }
   };
 
   const loadClients = useCallback(async () => {
@@ -155,16 +198,29 @@ export default function ClientsPage() {
   useEffect(() => { loadClients(); }, [loadClients]);
 
   useEffect(() => {
-    if (!search.trim()) {
-      setFiltered(clients);
-    } else {
-      const q = search.toLowerCase();
-      setFiltered(clients.filter(c =>
-        c.username.toLowerCase().includes(q) ||
-        (c.name && c.name.toLowerCase().includes(q))
-      ));
+    let list = clients;
+
+    // Filtro de status
+    if (statusFilter === 'active') {
+      list = list.filter(c => c.isActive && (!c.expiresAt || new Date(c.expiresAt) >= now));
+    } else if (statusFilter === 'expired') {
+      list = list.filter(c => c.expiresAt && new Date(c.expiresAt) < now);
+    } else if (statusFilter === 'inactive') {
+      list = list.filter(c => !c.isActive);
     }
-  }, [search, clients]);
+
+    // Busca textual
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter(c =>
+        c.username.toLowerCase().includes(q) ||
+        (c.name && c.name.toLowerCase().includes(q)) ||
+        (c.notes && c.notes.toLowerCase().includes(q))
+      );
+    }
+
+    setFiltered(list);
+  }, [search, statusFilter, clients]);
 
   const handleM3uAddChange = (val: string) => {
     setM3uInput(val);
@@ -316,38 +372,76 @@ export default function ClientsPage() {
     <div>
       {/* Toast */}
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, background: '#a855f7', color: '#fff', padding: '12px 24px', borderRadius: '8px', fontWeight: 700, zIndex: 999 }}>
+        <div style={{ position: 'fixed', bottom: 24, right: 24, background: '#a855f7', color: '#fff', padding: '12px 24px', borderRadius: '8px', fontWeight: 700, zIndex: 999, boxShadow: '0 8px 24px rgba(168,85,247,0.4)' }}>
           {toast}
         </div>
       )}
 
       {/* Header */}
-      <div className="mobile-stack" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="mobile-stack" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ color: '#fff', fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>Gerenciador de Clientes</h1>
-          <p style={{ color: '#666', fontSize: '0.85rem', margin: '4px 0 0' }}>{clients.length} cliente(s) cadastrado(s)</p>
+          <h1 style={{ color: '#fff', fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>Gerenciador de Clientes Xtream</h1>
+          <p style={{ color: '#888', fontSize: '0.85rem', margin: '4px 0 0' }}>{clients.length} cliente(s) no seu painel</p>
         </div>
-        <div className="mobile-stack" style={{ display: 'flex', gap: '10px', width: typeof window !== 'undefined' && window.innerWidth <= 768 ? '100%' : 'auto' }}>
+        <div className="mobile-stack" style={{ display: 'flex', gap: '10px' }}>
           {selected.size > 0 && (
-            <button onClick={() => setShowBulkModal(true)} className="mobile-full" style={{ ...btnGray, borderColor: '#a855f7', color: '#fff' }}>
+            <button onClick={() => setShowBulkModal(true)} style={{ ...btnGray, borderColor: '#a855f7', color: '#fff' }}>
               Massa ({selected.size})
             </button>
           )}
-          <button onClick={() => { setM3uInput(''); setM3uSuccess(false); setAddForm({ ...EMPTY_FORM }); setShowAddModal(true); }} className="mobile-full" style={btnRed}>
+          <button onClick={() => { setM3uInput(''); setM3uSuccess(false); setAddForm({ ...EMPTY_FORM }); setShowAddModal(true); }} style={btnPurple}>
             + Novo Cliente
           </button>
         </div>
       </div>
 
-      {/* Busca */}
-      <div style={{ marginBottom: '18px' }}>
+      {/* Busca e Filtros */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
         <input
           type="text"
-          placeholder="Buscar por nome ou usuário..."
+          placeholder="🔍 Buscar por nome, usuário ou observação..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          style={{ ...inputStyle, maxWidth: '360px' }}
+          className="w-full md:max-w-md px-4 py-3 bg-[#161616] border border-[#2e2e2e] rounded-xl text-white text-sm focus:outline-none focus:border-[#a855f7] transition-colors"
         />
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'all' ? 'bg-[#a855f7] text-white shadow-md shadow-purple-900/30' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Todos ({clients.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('active')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'active' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/30' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Ativos ({clients.filter(c => c.isActive && (!c.expiresAt || new Date(c.expiresAt) >= now)).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('expired')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'expired' ? 'bg-red-600 text-white shadow-md shadow-red-900/30' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Vencidos ({clients.filter(c => c.expiresAt && new Date(c.expiresAt) < now).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('inactive')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === 'inactive' ? 'bg-zinc-700 text-white shadow-md' : 'bg-[#181818] border border-[#333] text-gray-400 hover:text-white'
+            }`}
+          >
+            Inativos ({clients.filter(c => !c.isActive).length})
+          </button>
+        </div>
       </div>
 
       {/* Visão Mobile: Cards Elegantes */}
@@ -359,97 +453,45 @@ export default function ClientsPage() {
             Nenhum cliente encontrado
           </div>
         ) : (
-          filtered.map(c => (
-            <div key={c.id} className="bg-[#141414] border border-[#222] rounded-xl p-4 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="font-bold text-white text-base">{c.username}</div>
-                  <div className="text-xs text-gray-400 font-medium">{c.name || 'Sem nome'}</div>
-                </div>
-                <button onClick={() => handleToggleActive(c)}>
-                  <Badge active={c.isActive} />
-                </button>
-              </div>
-
-              <div className="bg-[#1a1a1a] rounded-lg p-2.5 text-xs space-y-1 text-gray-300">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Servidor:</span>
-                  <span className="font-mono text-[11px] truncate max-w-[180px] text-gray-400">{c.xtreamUrl}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Vencimento:</span>
-                  <span>{c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : 'Sem validade'}</span>
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  onClick={() => {
-                    setEditClient(c);
-                    setEditForm({
-                      username: c.username, password: c.password,
-                      name: c.name || '', xtreamUrl: c.xtreamUrl,
-                      expiresAt: c.expiresAt ? c.expiresAt.split('T')[0] : '',
-                      notes: c.notes || '', isActive: c.isActive,
-                    });
-                    setM3uInput('');
-                    setM3uSuccess(false);
-                    setShowEditModal(true);
-                  }}
-                  className="flex-1 bg-[#2563eb] hover:bg-blue-600 text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  ✏️ Editar
-                </button>
-                <button
-                  onClick={() => handleDelete(c.id)}
-                  className="bg-[#222] hover:bg-red-950/60 text-red-400 border border-[#333] px-3 py-2 rounded-lg text-xs"
-                >
-                  🗑️
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Visão Desktop: Tabela Completa */}
-      <div className="hidden md:block table-container" style={{ background: '#111', border: '1px solid #222', borderRadius: '12px', overflowX: 'auto' }}>
-        <table style={{ width: '100%', minWidth: '800px', borderCollapse: 'collapse', color: '#ccc', fontSize: '0.88rem' }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid #222', background: '#161616', textAlign: 'left' }}>
-              <th style={{ padding: '14px 16px', width: '36px' }}>
-                <input type="checkbox" checked={filtered.length > 0 && selected.size === filtered.length} onChange={selectAll} />
-              </th>
-              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>USUÁRIO</th>
-              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>NOME</th>
-              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>URL XTREAM</th>
-              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>STATUS</th>
-              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>VENCIMENTO</th>
-              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600, textAlign: 'right' }}>AÇÕES</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: '#555' }}>Carregando...</td></tr>
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: '#555' }}>Nenhum cliente encontrado</td></tr>
-            ) : filtered.map(c => (
-              <tr key={c.id} style={{ borderBottom: '1px solid #1a1a1a' }}>
-                <td style={{ padding: '14px 16px' }}>
-                  <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggleSelect(c.id)} />
-                </td>
-                <td style={{ padding: '14px 16px', color: '#fff', fontWeight: 700 }}>{c.username}</td>
-                <td style={{ padding: '14px 16px' }}>{c.name || '-'}</td>
-                <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontSize: '0.8rem', color: '#888' }}>{c.xtreamUrl}</td>
-                <td style={{ padding: '14px 16px' }}>
-                  <button onClick={() => handleToggleActive(c)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                    <Badge active={c.isActive} />
+          filtered.map(c => {
+            const isExpired = c.expiresAt ? new Date(c.expiresAt) < now : false;
+            return (
+              <div key={c.id} className="bg-[#141414] border border-[#222] rounded-xl p-4 space-y-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="font-bold text-white text-base">{c.username}</div>
+                    <div className="text-xs text-gray-400 font-medium">{c.name || 'Sem nome'}</div>
+                  </div>
+                  <button onClick={() => handleToggleActive(c)}>
+                    <Badge active={c.isActive} expired={isExpired} />
                   </button>
-                </td>
-                <td style={{ padding: '14px 16px', color: '#888' }}>
-                  {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : '-'}
-                </td>
-                <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                </div>
+
+                <div className="bg-[#1a1a1a] rounded-lg p-2.5 text-xs space-y-1 text-gray-300">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Servidor:</span>
+                    <span className="font-mono text-[11px] truncate max-w-[180px] text-gray-400">{c.xtreamUrl}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Senha:</span>
+                    <span className="font-mono text-gray-300">{c.password}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Vencimento:</span>
+                    <span className={isExpired ? 'text-red-400 font-bold' : ''}>
+                      {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : 'Sem validade'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => copyWhatsApp(c)}
+                    className="bg-emerald-950/60 hover:bg-emerald-900 text-emerald-400 border border-emerald-800 font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1 transition-colors"
+                    title="Copiar credenciais para WhatsApp"
+                  >
+                    📱 Zap
+                  </button>
                   <button
                     onClick={() => {
                       setEditClient(c);
@@ -463,16 +505,97 @@ export default function ClientsPage() {
                       setM3uSuccess(false);
                       setShowEditModal(true);
                     }}
-                    style={{ ...btnGray, padding: '6px 12px', fontSize: '0.8rem', marginRight: '6px' }}
+                    className="flex-1 bg-[#a855f7] hover:bg-[#9333ea] text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    Editar
+                    ✏️ Editar
                   </button>
-                  <button onClick={() => handleDelete(c.id)} style={{ ...btnGray, padding: '6px 10px', fontSize: '0.8rem', color: '#f87171' }}>
-                    ✕
+                  <button
+                    onClick={() => handleDelete(c.id)}
+                    className="bg-[#222] hover:bg-red-950/60 text-red-400 border border-[#333] px-3 py-2 rounded-lg text-xs"
+                  >
+                    🗑️
                   </button>
-                </td>
-              </tr>
-            ))}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Visão Desktop: Tabela Completa */}
+      <div className="hidden md:block table-container" style={{ background: '#111', border: '1px solid #222', borderRadius: '12px', overflowX: 'auto' }}>
+        <table style={{ width: '100%', minWidth: '850px', borderCollapse: 'collapse', color: '#ccc', fontSize: '0.88rem' }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid #222', background: '#161616', textAlign: 'left' }}>
+              <th style={{ padding: '14px 16px', width: '36px' }}>
+                <input type="checkbox" checked={filtered.length > 0 && selected.size === filtered.length} onChange={selectAll} />
+              </th>
+              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>USUÁRIO / SENHA</th>
+              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>CLIENTE</th>
+              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>URL XTREAM</th>
+              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>STATUS</th>
+              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600 }}>VENCIMENTO</th>
+              <th style={{ padding: '14px 16px', color: '#888', fontWeight: 600, textAlign: 'right' }}>AÇÕES</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: '#555' }}>Carregando...</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: '#555' }}>Nenhum cliente encontrado</td></tr>
+            ) : filtered.map(c => {
+              const isExpired = c.expiresAt ? new Date(c.expiresAt) < now : false;
+              return (
+                <tr key={c.id} style={{ borderBottom: '1px solid #1a1a1a' }}>
+                  <td style={{ padding: '14px 16px' }}>
+                    <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggleSelect(c.id)} />
+                  </td>
+                  <td style={{ padding: '14px 16px' }}>
+                    <div style={{ color: '#fff', fontWeight: 700 }}>{c.username}</div>
+                    <div style={{ fontSize: '0.78rem', color: '#888', fontFamily: 'monospace' }}>Pass: {c.password}</div>
+                  </td>
+                  <td style={{ padding: '14px 16px' }}>{c.name || '-'}</td>
+                  <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontSize: '0.8rem', color: '#888' }}>{c.xtreamUrl}</td>
+                  <td style={{ padding: '14px 16px' }}>
+                    <button onClick={() => handleToggleActive(c)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                      <Badge active={c.isActive} expired={isExpired} />
+                    </button>
+                  </td>
+                  <td style={{ padding: '14px 16px', color: isExpired ? '#f87171' : '#888', fontWeight: isExpired ? 700 : 400 }}>
+                    {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : '-'}
+                  </td>
+                  <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                    <button
+                      onClick={() => copyWhatsApp(c)}
+                      style={{ ...btnGray, padding: '6px 10px', fontSize: '0.8rem', marginRight: '6px', background: 'rgba(16, 185, 129, 0.1)', borderColor: 'rgba(16, 185, 129, 0.3)', color: '#34d399' }}
+                      title="Copiar dados para WhatsApp"
+                    >
+                      📱 Zap
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditClient(c);
+                        setEditForm({
+                          username: c.username, password: c.password,
+                          name: c.name || '', xtreamUrl: c.xtreamUrl,
+                          expiresAt: c.expiresAt ? c.expiresAt.split('T')[0] : '',
+                          notes: c.notes || '', isActive: c.isActive,
+                        });
+                        setM3uInput('');
+                        setM3uSuccess(false);
+                        setShowEditModal(true);
+                      }}
+                      style={{ ...btnGray, padding: '6px 12px', fontSize: '0.8rem', marginRight: '6px' }}
+                    >
+                      Editar
+                    </button>
+                    <button onClick={() => handleDelete(c.id)} style={{ ...btnGray, padding: '6px 10px', fontSize: '0.8rem', color: '#f87171' }}>
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -480,23 +603,23 @@ export default function ClientsPage() {
       {/* Modal Add */}
       {showAddModal && (
         <ModalOverlay onClose={() => setShowAddModal(false)}>
-          <ModalTitle>Novo Cliente</ModalTitle>
+          <ModalTitle>Novo Cliente Xtream</ModalTitle>
 
           {/* Parser M3U */}
-          <div style={{ background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.3)', borderRadius: '8px', padding: '12px', marginBottom: '16px' }}>
-            <div style={{ color: '#22c55e', fontWeight: 'bold', fontSize: '0.82rem', marginBottom: '5px' }}>
-              ⚡ Ativação Rápida por Link M3U / HLS / SSIPTV:
+          <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.3)', borderRadius: '10px', padding: '14px', marginBottom: '18px' }}>
+            <div style={{ color: '#c084fc', fontWeight: 'bold', fontSize: '0.82rem', marginBottom: '6px' }}>
+              ⚡ Preenchimento Rápido por Link M3U / HLS / SSIPTV:
             </div>
             <input
               type="text"
               placeholder="Cole o link M3U aqui..."
               value={m3uInput}
               onChange={e => handleM3uAddChange(e.target.value)}
-              style={{ ...inputStyle, border: '1px solid #22c55e', fontSize: '0.82rem' }}
+              style={{ ...inputStyle, border: '1px solid #a855f7', fontSize: '0.82rem' }}
             />
             {m3uSuccess && (
-              <div style={{ marginTop: '5px', color: '#22c55e', fontSize: '0.75rem', fontWeight: 'bold' }}>
-                ✓ Link identificado! Campos preenchidos automaticamente.
+              <div style={{ marginTop: '6px', color: '#4ade80', fontSize: '0.75rem', fontWeight: 'bold' }}>
+                ✓ Link identificado! Dados preenchidos automaticamente.
               </div>
             )}
           </div>
@@ -505,12 +628,25 @@ export default function ClientsPage() {
             <FormField label="Usuário *" value={addForm.username} onChange={v => setAddForm({ ...addForm, username: v })} placeholder="usuario" />
             <FormField label="Senha *" value={addForm.password} onChange={v => setAddForm({ ...addForm, password: v })} type="text" placeholder="senha" />
             <FormField label="Nome do Cliente" value={addForm.name} onChange={v => setAddForm({ ...addForm, name: v })} placeholder="ex: João Silva" />
-            <FormField label="URL do Servidor Xtream *" value={addForm.xtreamUrl} onChange={v => setAddForm({ ...addForm, xtreamUrl: v })} placeholder="http://servidor.pro" />
-            <FormField label="Data de Vencimento" value={addForm.expiresAt} onChange={v => setAddForm({ ...addForm, expiresAt: v })} type="date" />
-            <FormField label="Observações" value={addForm.notes} onChange={v => setAddForm({ ...addForm, notes: v })} placeholder="Plano mensal, etc." />
+            <FormField label="URL do Servidor Xtream *" value={addForm.xtreamUrl} onChange={v => setAddForm({ ...addForm, xtreamUrl: v })} placeholder="http://servidor.pro:80" />
+            
+            <div style={{ marginBottom: '14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+                <label style={labelStyle}>Data de Vencimento</label>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button type="button" onClick={() => addDaysToExpiry(30, false)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+30d</button>
+                  <button type="button" onClick={() => addDaysToExpiry(90, false)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+90d</button>
+                  <button type="button" onClick={() => addDaysToExpiry(365, false)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+1 ano</button>
+                </div>
+              </div>
+              <input type="date" style={inputStyle} value={addForm.expiresAt} onChange={e => setAddForm({ ...addForm, expiresAt: e.target.value })} />
+            </div>
+
+            <FormField label="Observações" value={addForm.notes} onChange={v => setAddForm({ ...addForm, notes: v })} placeholder="Plano mensal, telefone, etc." />
+            
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '24px' }}>
               <button type="button" onClick={() => setShowAddModal(false)} style={btnGray}>Cancelar</button>
-              <button type="submit" disabled={saving} style={btnRed}>{saving ? 'Salvando...' : 'Criar Cliente'}</button>
+              <button type="submit" disabled={saving} style={btnPurple}>{saving ? 'Salvando...' : 'Criar Cliente'}</button>
             </div>
           </form>
         </ModalOverlay>
@@ -519,23 +655,23 @@ export default function ClientsPage() {
       {/* Modal Edit */}
       {showEditModal && (
         <ModalOverlay onClose={() => setShowEditModal(false)}>
-          <ModalTitle>Editar Cliente</ModalTitle>
+          <ModalTitle>Editar Cliente Xtream</ModalTitle>
 
           {/* Parser M3U */}
-          <div style={{ background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.3)', borderRadius: '8px', padding: '12px', marginBottom: '16px' }}>
-            <div style={{ color: '#22c55e', fontWeight: 'bold', fontSize: '0.82rem', marginBottom: '5px' }}>
-              ⚡ Ativação Rápida por Link M3U / HLS / SSIPTV:
+          <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.3)', borderRadius: '10px', padding: '14px', marginBottom: '18px' }}>
+            <div style={{ color: '#c084fc', fontWeight: 'bold', fontSize: '0.82rem', marginBottom: '6px' }}>
+              ⚡ Substituir por Link M3U / HLS / SSIPTV:
             </div>
             <input
               type="text"
               placeholder="Cole o link M3U para substituir..."
               value={m3uInput}
               onChange={e => handleM3uEditChange(e.target.value)}
-              style={{ ...inputStyle, border: '1px solid #22c55e', fontSize: '0.82rem' }}
+              style={{ ...inputStyle, border: '1px solid #a855f7', fontSize: '0.82rem' }}
             />
             {m3uSuccess && (
-              <div style={{ marginTop: '5px', color: '#22c55e', fontSize: '0.75rem', fontWeight: 'bold' }}>
-                ✓ Link identificado! Campos preenchidos automaticamente.
+              <div style={{ marginTop: '6px', color: '#4ade80', fontSize: '0.75rem', fontWeight: 'bold' }}>
+                ✓ Link identificado! Dados preenchidos automaticamente.
               </div>
             )}
           </div>
@@ -545,11 +681,24 @@ export default function ClientsPage() {
             <FormField label="Senha *" value={editForm.password} onChange={v => setEditForm({ ...editForm, password: v })} type="text" />
             <FormField label="Nome do Cliente" value={editForm.name} onChange={v => setEditForm({ ...editForm, name: v })} />
             <FormField label="URL do Servidor Xtream *" value={editForm.xtreamUrl} onChange={v => setEditForm({ ...editForm, xtreamUrl: v })} />
-            <FormField label="Data de Vencimento" value={editForm.expiresAt} onChange={v => setEditForm({ ...editForm, expiresAt: v })} type="date" />
+            
+            <div style={{ marginBottom: '14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+                <label style={labelStyle}>Data de Vencimento</label>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button type="button" onClick={() => addDaysToExpiry(30, true)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+30d</button>
+                  <button type="button" onClick={() => addDaysToExpiry(90, true)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+90d</button>
+                  <button type="button" onClick={() => addDaysToExpiry(365, true)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+1 ano</button>
+                </div>
+              </div>
+              <input type="date" style={inputStyle} value={editForm.expiresAt} onChange={e => setEditForm({ ...editForm, expiresAt: e.target.value })} />
+            </div>
+
             <FormField label="Observações" value={editForm.notes} onChange={v => setEditForm({ ...editForm, notes: v })} />
+            
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '24px' }}>
               <button type="button" onClick={() => setShowEditModal(false)} style={btnGray}>Cancelar</button>
-              <button type="submit" disabled={saving} style={btnRed}>{saving ? 'Salvando...' : 'Salvar Alterações'}</button>
+              <button type="submit" disabled={saving} style={btnPurple}>{saving ? 'Salvando...' : 'Salvar Alterações'}</button>
             </div>
           </form>
         </ModalOverlay>
@@ -566,7 +715,7 @@ export default function ClientsPage() {
             <FormField label="Nova URL Xtream *" value={bulkUrl} onChange={setBulkUrl} placeholder="http://novo-servidor.pro" />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '24px' }}>
               <button type="button" onClick={() => setShowBulkModal(false)} style={btnGray}>Cancelar</button>
-              <button type="submit" disabled={saving} style={btnRed}>{saving ? 'Atualizando...' : 'Atualizar Todos'}</button>
+              <button type="submit" disabled={saving} style={btnPurple}>{saving ? 'Atualizando...' : 'Atualizar Todos'}</button>
             </div>
           </form>
         </ModalOverlay>
