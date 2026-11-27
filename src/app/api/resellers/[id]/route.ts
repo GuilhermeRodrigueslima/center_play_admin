@@ -93,3 +93,21 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: 'Erro ao atualizar revendedor' }, { status: 500 });
   }
 }
+
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getPanelSession();
+  if (!session || session.role !== 'master') return NextResponse.json({ error: 'Acesso restrito ao master' }, { status: 403 });
+  try {
+    await ensureResellerSchema();
+    const { id } = await params;
+    // Desvincular clientes e dispositivos do revendedor antes de remover
+    await sql`UPDATE "Client" SET "resellerId" = NULL WHERE "resellerId" = ${id}`;
+    await sql`UPDATE "Device" SET "resellerId" = NULL WHERE "resellerId" = ${id}`;
+    const result = await sql`DELETE FROM "Reseller" WHERE "id" = ${id} RETURNING "id"`;
+    if (!result[0]) return NextResponse.json({ error: 'Revendedor não encontrado' }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Erro ao excluir revendedor:', error);
+    return NextResponse.json({ error: 'Erro ao excluir revendedor' }, { status: 500 });
+  }
+}
