@@ -12,7 +12,7 @@ export async function GET() {
 
     if (session.role === 'reseller' && session.resellerId) {
       const rows = await sql`
-        SELECT "id", "username", "name", "isActive", "notes", "createdAt"
+        SELECT "id", "username", "name", "isActive", "notes", "monthlyPrice", "subscriptionExpiresAt", "lastRenewalAt", "lastPaymentAt", "lastPaymentAmount", "lastRenewalType", "createdAt"
         FROM "Reseller"
         WHERE "id" = ${session.resellerId}
         LIMIT 1
@@ -53,8 +53,8 @@ export async function GET() {
       clients: totalClients[0] || { total: 0 },
       resellers: totalResellers[0] || { total: 0 },
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Database error' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Database error' }, { status: 500 });
   }
 }
 
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ error: 'Senha do administrador master é gerenciada pelas variáveis de ambiente.' }, { status: 400 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Erro ao atualizar senha' }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Erro ao atualizar senha' }, { status: 500 });
   }
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 
 interface Client {
   id: string;
@@ -141,6 +141,8 @@ export default function ClientsPage() {
 
   const [m3uInput, setM3uInput] = useState('');
   const [m3uSuccess, setM3uSuccess] = useState(false);
+  const [expiryLookupMessage, setExpiryLookupMessage] = useState('');
+  const expiryLookupRequest = useRef(0);
 
   const [addForm, setAddForm] = useState({ ...EMPTY_FORM });
   const [editForm, setEditForm] = useState({ username: '', password: '', name: '', xtreamUrl: '', expiresAt: '', notes: '', isActive: true });
@@ -222,6 +224,39 @@ export default function ClientsPage() {
     setFiltered(list);
   }, [search, statusFilter, clients]);
 
+  const lookupServerExpiry = async (
+    parsed: { xtreamUrl: string; username: string; password: string },
+    target: 'add' | 'edit',
+    previousExpiry: string,
+  ) => {
+    const requestId = ++expiryLookupRequest.current;
+    setExpiryLookupMessage('Consultando validade no servidor...');
+    try {
+      const response = await fetch('/api/xtream/account-expiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Falha ao consultar a validade.');
+      if (requestId !== expiryLookupRequest.current) return;
+
+      const expiry = data.expiresAt ? new Date(data.expiresAt).toISOString().slice(0, 10) : '';
+      if (target === 'add') {
+        setAddForm(prev => prev.expiresAt === previousExpiry ? { ...prev, expiresAt: expiry } : prev);
+      } else {
+        setEditForm(prev => prev.expiresAt === previousExpiry ? { ...prev, expiresAt: expiry } : prev);
+      }
+      setExpiryLookupMessage(expiry
+        ? 'Validade do servidor preenchida automaticamente.'
+        : 'Credenciais confirmadas; o servidor não informou data de vencimento.');
+    } catch (error) {
+      if (requestId === expiryLookupRequest.current) {
+        setExpiryLookupMessage(error instanceof Error ? error.message : 'Não foi possível consultar a validade.');
+      }
+    }
+  };
+
   const handleM3uAddChange = (val: string) => {
     setM3uInput(val);
     const parsed = parseM3uLink(val);
@@ -233,8 +268,11 @@ export default function ClientsPage() {
         password: parsed.password,
       }));
       setM3uSuccess(true);
+      void lookupServerExpiry(parsed, 'add', addForm.expiresAt);
     } else {
+      expiryLookupRequest.current++;
       setM3uSuccess(false);
+      setExpiryLookupMessage('');
     }
   };
 
@@ -249,8 +287,11 @@ export default function ClientsPage() {
         password: parsed.password,
       }));
       setM3uSuccess(true);
+      void lookupServerExpiry(parsed, 'edit', editForm.expiresAt);
     } else {
+      expiryLookupRequest.current++;
       setM3uSuccess(false);
+      setExpiryLookupMessage('');
     }
   };
 
@@ -622,6 +663,11 @@ export default function ClientsPage() {
                 ✓ Link identificado! Dados preenchidos automaticamente.
               </div>
             )}
+            {expiryLookupMessage && (
+              <div style={{ marginTop: '6px', color: expiryLookupMessage.startsWith('Validade') || expiryLookupMessage.startsWith('Credenciais') ? '#4ade80' : '#fbbf24', fontSize: '0.75rem' }}>
+                {expiryLookupMessage}
+              </div>
+            )}
           </div>
 
           <form onSubmit={handleAdd}>
@@ -672,6 +718,11 @@ export default function ClientsPage() {
             {m3uSuccess && (
               <div style={{ marginTop: '6px', color: '#4ade80', fontSize: '0.75rem', fontWeight: 'bold' }}>
                 ✓ Link identificado! Dados preenchidos automaticamente.
+              </div>
+            )}
+            {expiryLookupMessage && (
+              <div style={{ marginTop: '6px', color: expiryLookupMessage.startsWith('Validade') || expiryLookupMessage.startsWith('Credenciais') ? '#4ade80' : '#fbbf24', fontSize: '0.75rem' }}>
+                {expiryLookupMessage}
               </div>
             )}
           </div>

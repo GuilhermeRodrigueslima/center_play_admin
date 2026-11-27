@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 interface Device {
   id: string;
@@ -95,6 +95,8 @@ export default function DevicesPage() {
   const [editingDevice, setEditingDevice] = useState<Device | null>(null);
   const [m3uInput, setM3uInput] = useState('');
   const [m3uSuccess, setM3uSuccess] = useState(false);
+  const [expiryLookupMessage, setExpiryLookupMessage] = useState('');
+  const expiryLookupRequest = useRef(0);
   const [form, setForm] = useState({
     macAddress: '',
     deviceKey: '',
@@ -162,6 +164,34 @@ export default function DevicesPage() {
     setTestingLatency(false);
   };
 
+  const lookupServerExpiry = async (
+    parsed: { xtreamUrl: string; username: string; password: string },
+    previousExpiry: string,
+  ) => {
+    const requestId = ++expiryLookupRequest.current;
+    setExpiryLookupMessage('Consultando validade no servidor...');
+    try {
+      const response = await fetch('/api/xtream/account-expiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Falha ao consultar a validade.');
+      if (requestId !== expiryLookupRequest.current) return;
+
+      const expiry = data.expiresAt ? new Date(data.expiresAt).toISOString().slice(0, 10) : '';
+      setForm((prev) => prev.expiresAt === previousExpiry ? { ...prev, expiresAt: expiry } : prev);
+      setExpiryLookupMessage(expiry
+        ? 'Validade do servidor preenchida automaticamente.'
+        : 'Credenciais confirmadas; o servidor não informou data de vencimento.');
+    } catch (error) {
+      if (requestId === expiryLookupRequest.current) {
+        setExpiryLookupMessage(error instanceof Error ? error.message : 'Não foi possível consultar a validade.');
+      }
+    }
+  };
+
   const handleM3uChange = (val: string) => {
     setM3uInput(val);
     const parsed = parseM3uLink(val);
@@ -173,8 +203,11 @@ export default function DevicesPage() {
         password: parsed.password,
       }));
       setM3uSuccess(true);
+      void lookupServerExpiry(parsed, form.expiresAt);
     } else {
+      expiryLookupRequest.current++;
       setM3uSuccess(false);
+      setExpiryLookupMessage('');
     }
   };
 
@@ -182,6 +215,8 @@ export default function DevicesPage() {
     setEditingDevice(null);
     setM3uInput('');
     setM3uSuccess(false);
+    setExpiryLookupMessage('');
+    expiryLookupRequest.current++;
     setForm({
       macAddress: '',
       deviceKey: '',
@@ -199,6 +234,8 @@ export default function DevicesPage() {
     setEditingDevice(d);
     setM3uInput('');
     setM3uSuccess(false);
+    setExpiryLookupMessage('');
+    expiryLookupRequest.current++;
     setForm({
       macAddress: d.macAddress,
       deviceKey: d.deviceKey,
@@ -655,6 +692,11 @@ export default function DevicesPage() {
               {m3uSuccess && (
                 <div className="mt-2 text-green-400 text-xs font-bold">
                   ✓ Link identificado! Servidor, usuário e senha preenchidos abaixo.
+                </div>
+              )}
+              {expiryLookupMessage && (
+                <div className={`mt-2 text-xs ${expiryLookupMessage.startsWith('Validade') || expiryLookupMessage.startsWith('Credenciais') ? 'text-green-400' : 'text-amber-300'}`}>
+                  {expiryLookupMessage}
                 </div>
               )}
             </div>

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateOrRegisterDevice, type DeviceRecord } from '@/lib/device-auth';
-import { isResellerActive } from '@/lib/reseller-schema';
+import { areResellerClientsActive } from '@/lib/reseller-schema';
 
 export async function POST(req: Request) {
   try {
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       }, { status: 403 });
     }
 
-    if (!(await isResellerActive(device.resellerId))) {
+    if (!(await areResellerClientsActive(device.resellerId))) {
       return NextResponse.json({
         activated: false,
         error: 'O acesso do revendedor está suspenso. Contate o administrador.',
@@ -56,8 +56,8 @@ export async function POST(req: Request) {
       expiresAt: device.expiresAt,
       statusMessage: hasCredentials ? 'Ativo' : 'Aguardando Lista',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error in /api/device/check:', error);
-    return NextResponse.json({ error: error?.message || 'Database error' }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Database error' }, { status: 500 });
   }
 }

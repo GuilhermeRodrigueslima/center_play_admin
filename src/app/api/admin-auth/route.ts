@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { sql } from '@/lib/db';
-import { ensureResellerSchema } from '@/lib/reseller-schema';
+import { ensureResellerSchema, isResellerPanelActive } from '@/lib/reseller-schema';
 import {
   createAdminSession,
   sessionCookieName,
@@ -46,10 +46,17 @@ export async function POST(req: Request) {
         WHERE "username" = ${username} AND "password" = ${password}
         LIMIT 1
       `;
-      if (rows[0]?.isActive) {
+      if (rows[0]) {
+        if (rows[0].isActive !== true) {
+          return NextResponse.json({ error: 'Acesso suspenso pelo administrador. Contate o suporte.', code: 'RESELLER_SUSPENDED' }, { status: 403 });
+        }
+        const id = String(rows[0].id);
+        if (!(await isResellerPanelActive(id))) {
+          return NextResponse.json({ error: 'Mensalidade vencida. O acesso ao painel foi bloqueado; entre em contato com o administrador.', code: 'RESELLER_EXPIRED' }, { status: 403 });
+        }
         isValid = true;
         role = 'reseller';
-        resellerId = String(rows[0].id);
+        resellerId = id;
       }
     }
 

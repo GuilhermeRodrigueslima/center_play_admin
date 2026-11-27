@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { ensureResellerSchema, isResellerActive } from '@/lib/reseller-schema';
+import { areResellerClientsActive, ensureResellerSchema } from '@/lib/reseller-schema';
 
 export async function POST(req: Request) {
   try {
@@ -30,8 +30,8 @@ export async function POST(req: Request) {
       if (clientExpiry !== null && (!Number.isFinite(clientExpiry) || clientExpiry < Date.now())) {
         return NextResponse.json({ error: 'A assinatura desta conta expirou.', code: 'CLIENT_EXPIRED' }, { status: 403 });
       }
-      if (!(await isResellerActive(client.resellerId))) {
-        return NextResponse.json({ error: 'O acesso do revendedor está suspenso. Contate o administrador.', code: 'RESELLER_SUSPENDED' }, { status: 403 });
+      if (!(await areResellerClientsActive(client.resellerId))) {
+        return NextResponse.json({ error: 'O acesso dos clientes deste revendedor foi suspenso. Contate o administrador.', code: 'RESELLER_SUSPENDED' }, { status: 403 });
       }
       return NextResponse.json({
         xtreamUrl: client.xtreamUrl,
@@ -54,8 +54,8 @@ export async function POST(req: Request) {
       if (deviceExpiry !== null && (!Number.isFinite(deviceExpiry) || deviceExpiry < Date.now())) {
         return NextResponse.json({ error: 'A assinatura deste dispositivo expirou.', code: 'DEVICE_EXPIRED' }, { status: 403 });
       }
-      if (!(await isResellerActive(device.resellerId))) {
-        return NextResponse.json({ error: 'O acesso do revendedor está suspenso. Contate o administrador.', code: 'RESELLER_SUSPENDED' }, { status: 403 });
+      if (!(await areResellerClientsActive(device.resellerId))) {
+        return NextResponse.json({ error: 'O acesso dos clientes deste revendedor foi suspenso. Contate o administrador.', code: 'RESELLER_SUSPENDED' }, { status: 403 });
       }
       if (!device.xtreamUrl) return NextResponse.json({ error: 'Este dispositivo ainda não possui uma lista configurada.', code: 'DEVICE_NOT_CONFIGURED' }, { status: 403 });
       return NextResponse.json({

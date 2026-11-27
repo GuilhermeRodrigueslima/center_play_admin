@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateOrRegisterDevice } from '@/lib/device-auth';
-import { isResellerActive } from '@/lib/reseller-schema';
+import { areResellerClientsActive } from '@/lib/reseller-schema';
 
 export async function POST(req: Request) {
   try {
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     if (!device) {
       return NextResponse.json({ error: 'Invalid device credentials' }, { status: 401 });
     }
-    const resellerActive = await isResellerActive(device.resellerId);
+    const resellerActive = await areResellerClientsActive(device.resellerId);
     const expiry = device.expiresAt == null ? null : new Date(device.expiresAt).getTime();
     const expired = expiry !== null && (!Number.isFinite(expiry) || expiry < Date.now());
     if (!device.isActive || expired || !resellerActive) {
@@ -46,8 +46,8 @@ export async function POST(req: Request) {
       expiresAt: device.expiresAt || null,
       isActive: device.isActive,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error in /api/device/register:', error);
-    return NextResponse.json({ error: error?.message || 'Database error' }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Database error' }, { status: 500 });
   }
 }

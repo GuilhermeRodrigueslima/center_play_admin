@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { isResellerActive } from '@/lib/reseller-schema';
+import { isResellerPanelActive } from '@/lib/reseller-schema';
 
 const sessionCookieName = 'center_play_admin_session';
 const encoder = new TextEncoder();
@@ -133,7 +133,7 @@ export async function getPanelSession(): Promise<PanelSession | null> {
     if (!valid) return null;
     const decoded = JSON.parse(new TextDecoder().decode(fromBase64Url(payload))) as { role?: PanelRole; resellerId?: string; exp?: number };
     if ((decoded.role !== 'master' && decoded.role !== 'reseller') || !decoded.exp || decoded.exp <= Math.floor(Date.now() / 1000)) return null;
-    if (decoded.role === 'reseller' && (!decoded.resellerId || !(await isResellerActive(decoded.resellerId)))) return null;
+    if (decoded.role === 'reseller' && (!decoded.resellerId || !(await isResellerPanelActive(decoded.resellerId)))) return null;
     return { role: decoded.role, resellerId: decoded.resellerId };
   } catch {
     return null;

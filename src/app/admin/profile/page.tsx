@@ -2,8 +2,14 @@
 
 import { useEffect, useState } from 'react';
 
+interface ProfileData {
+  reseller?: { role?: string; username?: string; name?: string | null; monthlyPrice?: number | string | null; subscriptionExpiresAt?: string | null; createdAt?: string | null };
+  devices?: { total?: number; count?: number; active?: number };
+  clients?: { total?: number; count?: number; active?: number };
+}
+
 export default function ProfilePage() {
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Formulário de alteração de senha
@@ -13,22 +19,14 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const loadProfile = async () => {
-    try {
-      const res = await fetch('/api/reseller/profile');
-      const data = await res.json();
-      if (res.ok) {
-        setProfile(data);
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadProfile();
+    let mounted = true;
+    fetch('/api/reseller/profile', { cache: 'no-store' })
+      .then(async (res) => res.ok ? await res.json() as ProfileData : null)
+      .then((data) => { if (mounted && data) setProfile(data); })
+      .catch((error: unknown) => console.error(error))
+      .finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
   }, []);
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -61,7 +59,7 @@ export default function ProfilePage() {
         setNewPassword('');
         setConfirmPassword('');
       }
-    } catch (_) {
+    } catch {
       setMessage({ text: 'Falha na conexão com o servidor.', type: 'error' });
     } finally {
       setSaving(false);
@@ -126,6 +124,17 @@ export default function ProfilePage() {
                 )}
               </div>
             </div>
+
+            {isReseller && profile?.reseller && (
+              <div className="bg-[#141414] border border-amber-800/60 rounded-2xl p-5 shadow-lg">
+                <h3 className="font-bold text-amber-200 mb-3">Mensalidade do painel</h3>
+                <div className="text-sm text-gray-300">
+                  <div className="flex justify-between gap-3 py-1"><span>Valor mensal</span><strong>{profile.reseller.monthlyPrice == null ? 'A definir' : Number(profile.reseller.monthlyPrice).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong></div>
+                  <div className="flex justify-between gap-3 py-1"><span>Vencimento</span><strong>{profile.reseller.subscriptionExpiresAt ? new Date(profile.reseller.subscriptionExpiresAt).toLocaleDateString('pt-BR') : 'Ainda não definido'}</strong></div>
+                  <p className="text-xs text-gray-500 mt-2">O painel é bloqueado na data de vencimento. Fale com o administrador sobre pagamento ou liberação em confiança.</p>
+                </div>
+              </div>
+            )}
 
             {/* Métricas do Revendedor */}
             <div className="grid grid-cols-2 gap-3">

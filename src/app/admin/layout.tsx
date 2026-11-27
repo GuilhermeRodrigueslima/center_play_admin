@@ -1,43 +1,44 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [session, setSession] = useState<{ role: 'master' | 'reseller'; username?: string; name?: string } | null>(null);
   const pathname = usePathname();
-  const router = useRouter();
 
   useEffect(() => {
-    setIsSidebarOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    fetch('/api/session')
-      .then(async (res) => {
+    let mounted = true;
+    const validateSession = async () => {
+      try {
+        const res = await fetch('/api/session', { cache: 'no-store' });
         if (!res.ok) {
+          if (!mounted) return;
           setSession(null);
           if (pathname !== '/admin/login') window.location.replace('/admin/login');
-          return null;
+          return;
         }
-        return res.json();
-      })
-      .then((data) => {
-        if (data?.role) {
-          setSession(data);
-        }
-      })
-      .catch(() => {
+        const data = await res.json();
+        if (mounted && data?.role) setSession(data);
+      } catch {
+        if (!mounted) return;
         setSession(null);
         if (pathname !== '/admin/login') window.location.replace('/admin/login');
-      });
+      }
+    };
+    void validateSession();
+    const timer = window.setInterval(() => { void validateSession(); }, 30_000);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
   }, [pathname]);
 
   const handleLogout = async () => {
     try {
       await fetch('/api/admin-auth/logout', { method: 'POST' });
-    } catch (_) {}
+    } catch {}
     window.location.replace('/admin/login');
   };
 
@@ -114,6 +115,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => setIsSidebarOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${
                   isActive
                     ? 'bg-[#a855f7] text-white shadow-lg shadow-purple-900/40'
@@ -185,9 +187,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             const isActive = pathname === item.href;
             return (
               <Link
-                key={item.href}
-                href={item.href}
-                className={`flex flex-col items-center justify-center flex-1 py-1 text-center ${
+              key={item.href}
+              href={item.href}
+              onClick={() => setIsSidebarOpen(false)}
+              className={`flex flex-col items-center justify-center flex-1 py-1 text-center ${
                   isActive ? 'text-[#a855f7] font-bold' : 'text-gray-400'
                 }`}
               >
