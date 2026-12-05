@@ -418,6 +418,16 @@ export default function ClientsPage() {
         </div>
       )}
 
+      {/* Abas Unificadas: Clientes & Ativação MAC */}
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', background: '#110620', padding: '6px', borderRadius: '12px', border: '1px solid #2d124d', width: 'fit-content', flexWrap: 'wrap' }}>
+        <a href="/admin/clients" style={{ padding: '8px 18px', borderRadius: '8px', background: '#a855f7', color: '#fff', fontWeight: 700, fontSize: '0.85rem', textDecoration: 'none' }}>
+          👤 Clientes Xtream
+        </a>
+        <a href="/admin/devices" style={{ padding: '8px 18px', borderRadius: '8px', background: 'transparent', color: '#a1a1aa', fontWeight: 600, fontSize: '0.85rem', textDecoration: 'none' }}>
+          📱 Ativação MAC / Dispositivos
+        </a>
+      </div>
+
       {/* Header */}
       <div className="mobile-stack" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
