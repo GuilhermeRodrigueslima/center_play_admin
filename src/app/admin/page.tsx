@@ -71,20 +71,20 @@ export default function AdminDashboard() {
     if (diffDays < 0) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-950/80 text-red-400 border border-red-800">
-          🚫 Vencido há {Math.abs(diffDays)} {Math.abs(diffDays) === 1 ? 'dia' : 'dias'} ({expDate.toLocaleDateString('pt-BR')})
+          🚫 Vencido há {Math.abs(diffDays)} {Math.abs(diffDays) === 1 ? 'dia' : 'dias'} ({expDate.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})
         </span>
       );
     }
     if (diffDays <= 7) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-950/80 text-amber-400 border border-amber-800 animate-pulse">
-          ⏰ Vence em {diffDays} {diffDays === 1 ? 'dia' : 'dias'} ({expDate.toLocaleDateString('pt-BR')})
+          ⏰ Vence em {diffDays} {diffDays === 1 ? 'dia' : 'dias'} ({expDate.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-800">
-        ✅ Vence em {diffDays} dias ({expDate.toLocaleDateString('pt-BR')})
+        ✅ Vence em {diffDays} dias ({expDate.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})
       </span>
     );
   };

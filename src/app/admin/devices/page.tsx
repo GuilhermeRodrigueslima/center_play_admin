@@ -73,7 +73,7 @@ export default function DevicesPage() {
   };
 
   const copyWhatsApp = (d: Device) => {
-    const exp = d.expiresAt ? new Date(d.expiresAt).toLocaleDateString('pt-BR') : 'Sem validade definida';
+    const exp = d.expiresAt ? new Date(d.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Sem validade definida';
     const msg = `📺 *SUA ATIVAÇÃO CENTER PLAY ESTÁ PRONTA!*\n\n` +
       `👤 *Aparelho:* ${d.name || 'Smart TV / TV Box'}\n` +
       `🔑 *MAC:* ${d.macAddress}\n` +

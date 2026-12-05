@@ -158,7 +158,7 @@ export default function ClientsPage() {
   };
 
   const copyWhatsApp = (c: Client) => {
-    const exp = c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : 'Sem validade definida';
+    const exp = c.expiresAt ? new Date(c.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Sem validade definida';
     const msg = `📺 *SUAS CREDENCIAIS CENTER PLAY!*\n\n` +
       `👤 *Cliente:* ${c.name || c.username}\n` +
       `🔗 *Servidor:* ${c.xtreamUrl}\n` +
@@ -520,7 +520,7 @@ export default function ClientsPage() {
                   <div className="flex justify-between">
                     <span className="text-gray-500">Vencimento:</span>
                     <span className={isExpired ? 'text-red-400 font-bold' : ''}>
-                      {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : 'Sem validade'}
+                      {c.expiresAt ? new Date(c.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Sem validade'}
                     </span>
                   </div>
                 </div>
@@ -603,7 +603,7 @@ export default function ClientsPage() {
                     </button>
                   </td>
                   <td style={{ padding: '14px 16px', color: isExpired ? '#f87171' : '#888', fontWeight: isExpired ? 700 : 400 }}>
-                    {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('pt-BR') : '-'}
+                    {c.expiresAt ? new Date(c.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-'}
                   </td>
                   <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                     <button

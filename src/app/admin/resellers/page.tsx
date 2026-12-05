@@ -23,7 +23,7 @@ const money = (value: number | string | null) =>
     : Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const date = (value: string | null) =>
-  value ? new Date(value).toLocaleDateString('pt-BR') : 'Sem vencimento definido';
+  value ? new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Sem vencimento definido';
 
 export default function ResellersPage() {
   const [items, setItems] = useState<Reseller[]>([]);

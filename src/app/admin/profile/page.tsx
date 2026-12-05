@@ -118,7 +118,7 @@ export default function ProfilePage() {
                   <div className="py-2.5 flex justify-between">
                     <span className="text-gray-400">Membro desde</span>
                     <span className="text-gray-300">
-                      {new Date(profile.reseller.createdAt).toLocaleDateString('pt-BR')}
+                      {new Date(profile.reseller.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
                     </span>
                   </div>
                 )}
@@ -130,7 +130,7 @@ export default function ProfilePage() {
                 <h3 className="font-bold text-amber-200 mb-3">Mensalidade do painel</h3>
                 <div className="text-sm text-gray-300">
                   <div className="flex justify-between gap-3 py-1"><span>Valor mensal</span><strong>{profile.reseller.monthlyPrice == null ? 'A definir' : Number(profile.reseller.monthlyPrice).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong></div>
-                  <div className="flex justify-between gap-3 py-1"><span>Vencimento</span><strong>{profile.reseller.subscriptionExpiresAt ? new Date(profile.reseller.subscriptionExpiresAt).toLocaleDateString('pt-BR') : 'Ainda não definido'}</strong></div>
+                  <div className="flex justify-between gap-3 py-1"><span>Vencimento</span><strong>{profile.reseller.subscriptionExpiresAt ? new Date(profile.reseller.subscriptionExpiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Ainda não definido'}</strong></div>
                   <p className="text-xs text-gray-500 mt-2">O painel é bloqueado na data de vencimento. Fale com o administrador sobre pagamento ou liberação em confiança.</p>
                 </div>
               </div>
