@@ -46,8 +46,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const navItems = [
     { href: '/admin', label: 'Dashboard', icon: '📊' },
-    { href: '/admin/devices', label: 'Ativação MAC', icon: '📺' },
-    { href: '/admin/clients', label: 'Clientes Xtream', icon: '👤' },
+    { href: '/admin/clients', label: 'Clientes & MAC', icon: '👥' },
     ...(role === 'master'
       ? [
           { href: '/admin/trending', label: 'Mais Assistidos', icon: '🔥' },
