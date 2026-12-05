@@ -14,8 +14,16 @@ interface Client {
 }
 
 const EMPTY_FORM = {
-  username: '', password: '', name: '', xtreamUrl: '', expiresAt: '', notes: '', isActive: true,
+  username: '', password: '', name: '', xtreamUrl: '', expiresAt: '', notes: '', isActive: true, macAddress: '', deviceKey: '',
 };
+
+function toDateTimeLocalInput(value: string | Date | null | undefined): string {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padLeft ? String(n).padStart(2, '0') : ('0' + n).slice(-2);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 // Parser compatível com links M3U, HLS e SSIPTV
 function parseM3uLink(rawUrl: string) {
@@ -176,7 +184,7 @@ export default function ClientsPage() {
     const current = isEdit ? editForm.expiresAt : addForm.expiresAt;
     const base = current ? new Date(current) : new Date();
     const target = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
-    const dateStr = target.toISOString().slice(0, 10);
+    const dateStr = toDateTimeLocalInput(target);
     if (isEdit) {
       setEditForm(prev => ({ ...prev, expiresAt: dateStr }));
     } else {
@@ -241,7 +249,7 @@ export default function ClientsPage() {
       if (!response.ok) throw new Error(data.error || 'Falha ao consultar a validade.');
       if (requestId !== expiryLookupRequest.current) return;
 
-      const expiry = data.expiresAt ? new Date(data.expiresAt).toISOString().slice(0, 10) : '';
+      const expiry = toDateTimeLocalInput(data.expiresAt);
       if (target === 'add') {
         setAddForm(prev => prev.expiresAt === previousExpiry ? { ...prev, expiresAt: expiry } : prev);
       } else {
@@ -549,7 +557,7 @@ export default function ClientsPage() {
                       setEditForm({
                         username: c.username, password: c.password,
                         name: c.name || '', xtreamUrl: c.xtreamUrl,
-                        expiresAt: c.expiresAt ? c.expiresAt.split('T')[0] : '',
+                        expiresAt: toDateTimeLocalInput(c.expiresAt),
                         notes: c.notes || '', isActive: c.isActive,
                       });
                       setM3uInput('');
@@ -612,8 +620,9 @@ export default function ClientsPage() {
                       <Badge active={c.isActive} expired={isExpired} />
                     </button>
                   </td>
-                  <td style={{ padding: '14px 16px', color: isExpired ? '#f87171' : '#888', fontWeight: isExpired ? 700 : 400 }}>
-                    {c.expiresAt ? new Date(c.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-'}
+                  <td style={{ padding: '14px 16px', color: isExpired ? '#f87171' : '#a1a1aa', fontWeight: isExpired ? 700 : 400, fontSize: '0.82rem' }}>
+                    <div>{c.expiresAt ? new Date(c.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-'}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#71717a', marginTop: '2px' }}>Criado: {new Date(c.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</div>
                   </td>
                   <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                     <button
@@ -629,7 +638,7 @@ export default function ClientsPage() {
                         setEditForm({
                           username: c.username, password: c.password,
                           name: c.name || '', xtreamUrl: c.xtreamUrl,
-                          expiresAt: c.expiresAt ? c.expiresAt.split('T')[0] : '',
+                          expiresAt: toDateTimeLocalInput(c.expiresAt),
                           notes: c.notes || '', isActive: c.isActive,
                         });
                         setM3uInput('');
@@ -695,7 +704,17 @@ export default function ClientsPage() {
                   <button type="button" onClick={() => addDaysToExpiry(365, false)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+1 ano</button>
                 </div>
               </div>
-              <input type="date" style={inputStyle} value={addForm.expiresAt} onChange={e => setAddForm({ ...addForm, expiresAt: e.target.value })} />
+              <input type="datetime-local" style={inputStyle} value={addForm.expiresAt} onChange={e => setAddForm({ ...addForm, expiresAt: e.target.value })} />
+            </div>
+
+            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid #2d2d3a', borderRadius: '10px', padding: '12px', marginBottom: '14px' }}>
+              <div style={{ color: '#e4e4e7', fontWeight: 700, fontSize: '0.8rem', marginBottom: '8px' }}>
+                📱 Vincular TV / App agora (opcional — entra automático sem digitar senha)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <FormField label="MAC do Aparelho" value={addForm.macAddress} onChange={v => setAddForm({ ...addForm, macAddress: v })} placeholder="00:1A:79:XX:XX:XX" />
+                <FormField label="Chave (Key)" value={addForm.deviceKey} onChange={v => setAddForm({ ...addForm, deviceKey: v })} placeholder="A7F9K2M4" />
+              </div>
             </div>
 
             <FormField label="Observações" value={addForm.notes} onChange={v => setAddForm({ ...addForm, notes: v })} placeholder="Plano mensal, telefone, etc." />
@@ -752,7 +771,7 @@ export default function ClientsPage() {
                   <button type="button" onClick={() => addDaysToExpiry(365, true)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+1 ano</button>
                 </div>
               </div>
-              <input type="date" style={inputStyle} value={editForm.expiresAt} onChange={e => setEditForm({ ...editForm, expiresAt: e.target.value })} />
+              <input type="datetime-local" style={inputStyle} value={editForm.expiresAt} onChange={e => setEditForm({ ...editForm, expiresAt: e.target.value })} />
             </div>
 
             <FormField label="Observações" value={editForm.notes} onChange={v => setEditForm({ ...editForm, notes: v })} />

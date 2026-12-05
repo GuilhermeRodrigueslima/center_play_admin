@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await req.json();
-    const { username, password, name, xtreamUrl, expiresAt, notes } = body;
+    const { username, password, name, xtreamUrl, expiresAt, notes, macAddress, deviceKey } = body;
     if (!username || !password || !xtreamUrl) {
       return NextResponse.json({ error: 'username, password, and xtreamUrl are required' }, { status: 400 });
     }
@@ -43,6 +43,29 @@ export async function POST(req: Request) {
           ON CONFLICT ("username") DO UPDATE SET "password" = EXCLUDED."password", "name" = EXCLUDED."name", "xtreamUrl" = EXCLUDED."xtreamUrl", "expiresAt" = EXCLUDED."expiresAt", "notes" = EXCLUDED."notes", "resellerId" = EXCLUDED."resellerId", "updatedAt" = NOW()
           WHERE "Client"."resellerId" = ${session.resellerId}
           RETURNING *`;
+
+    // Se o MAC (e opcionalmente a Key) foi informado ao criar o cliente, vincula automaticamente o aparelho para entrar sem login manual no app
+    if (macAddress && String(macAddress).trim().length > 0) {
+      const cleanMac = String(macAddress).toUpperCase().trim();
+      const cleanKey = deviceKey ? String(deviceKey).toUpperCase().trim() : '';
+      const owner = session.role === 'master' ? null : session.resellerId;
+      await sql`
+        INSERT INTO "Device" ("id", "macAddress", "deviceKey", "name", "xtreamUrl", "username", "password", "expiresAt", "notes", "resellerId", "isActive", "createdAt", "updatedAt", "lastSeenAt")
+        VALUES (${crypto.randomUUID()}, ${cleanMac}, ${cleanKey}, ${name || username.trim()}, ${xtreamUrl.trim()}, ${username.trim()}, ${password.trim()}, ${expDate}, ${notes || ''}, ${owner}, true, NOW(), NOW(), NOW())
+        ON CONFLICT ("macAddress") DO UPDATE SET
+          "deviceKey" = CASE WHEN ${cleanKey} <> '' THEN ${cleanKey} ELSE "Device"."deviceKey" END,
+          "name" = EXCLUDED."name",
+          "xtreamUrl" = EXCLUDED."xtreamUrl",
+          "username" = EXCLUDED."username",
+          "password" = EXCLUDED."password",
+          "expiresAt" = EXCLUDED."expiresAt",
+          "notes" = EXCLUDED."notes",
+          "isActive" = true,
+          "resellerId" = COALESCE("Device"."resellerId", EXCLUDED."resellerId"),
+          "updatedAt" = NOW()
+      `;
+    }
+
     return NextResponse.json(inserted[0]);
   } catch (error: any) {
     return NextResponse.json({ error: error?.message || 'Database error' }, { status: 500 });

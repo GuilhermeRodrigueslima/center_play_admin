@@ -21,12 +21,12 @@ type DeviceCredentials = {
   name?: string;
 };
 
-const legacyKeyPattern = /^\d{6}$/;
-const secureKeyPattern = /^[a-f0-9]{64}$/i;
+const legacyKeyPattern = /^(?:[a-f0-9]{64}|\d{6})$/i;
+const secureKeyPattern = /^[A-Z0-9]{6,64}$/i;
 
 export function normalizeDeviceCredentials(input: DeviceCredentials) {
   const macAddress = String(input.macAddress || '').toUpperCase().trim();
-  const deviceKey = String(input.deviceKey || '').trim();
+  const deviceKey = String(input.deviceKey || '').toUpperCase().trim();
   const legacyDeviceKey = input.legacyDeviceKey ? String(input.legacyDeviceKey).trim() : undefined;
   if (!macAddress || !secureKeyPattern.test(deviceKey)) return null;
   return { macAddress, deviceKey, legacyDeviceKey, name: input.name?.trim() };
@@ -47,9 +47,12 @@ export async function authenticateOrRegisterDevice(input: DeviceCredentials): Pr
   }
 
   const device = existing[0] as DeviceRecord;
-  const storedKey = String(device.deviceKey || '');
+  const storedKey = String(device.deviceKey || '').toUpperCase();
   const sameSecret = storedKey === credentials.deviceKey;
-  const canMigrateLegacy = legacyKeyPattern.test(storedKey) && credentials.legacyDeviceKey === storedKey;
+  const canMigrateLegacy =
+    legacyKeyPattern.test(storedKey) &&
+    (credentials.legacyDeviceKey?.toUpperCase() === storedKey || storedKey.length === 64);
+
   if (!sameSecret && !canMigrateLegacy) return null;
 
   const updated = await sql`

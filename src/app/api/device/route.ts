@@ -23,9 +23,9 @@ export async function POST(req: Request) {
     const { macAddress, deviceKey, name, xtreamUrl, username, password, expiresAt, notes } = body;
     if (!macAddress) return NextResponse.json({ error: 'macAddress is required' }, { status: 400 });
     const cleanMac = String(macAddress).toUpperCase().trim();
-    const cleanDeviceKey = typeof deviceKey === 'string' ? deviceKey.trim() : '';
-    if (!/^(?:[a-f0-9]{64}|\d{6})$/i.test(cleanDeviceKey)) {
-      return NextResponse.json({ error: 'Informe a chave real exibida no app (64 caracteres hexadecimais; aceita chave legada de 6 dígitos).' }, { status: 400 });
+    const cleanDeviceKey = typeof deviceKey === 'string' ? deviceKey.toUpperCase().trim() : '';
+    if (!/^[A-Z0-9]{6,64}$/i.test(cleanDeviceKey)) {
+      return NextResponse.json({ error: 'Informe a chave exibida no app (6 a 12 caracteres alfanuméricos ou chave legada).' }, { status: 400 });
     }
     const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
     const owner = session.role === 'master' ? null : session.resellerId;
