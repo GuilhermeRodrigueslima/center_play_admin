@@ -10,8 +10,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const body = await req.json();
     const { deviceKey, name, xtreamUrl, username, password, isActive, expiresAt, notes } = body;
     const cleanDeviceKey = typeof deviceKey === 'string' ? deviceKey.toUpperCase().trim() : '';
-    if (!/^[A-Z0-9]{6,64}$/i.test(cleanDeviceKey)) {
-      return NextResponse.json({ error: 'Informe a chave exibida no app (6 a 12 caracteres alfanuméricos ou chave legada).' }, { status: 400 });
+    if (!/^(?:[A-Z0-9]{8}|[A-F0-9]{64}|[0-9]{6})$/i.test(cleanDeviceKey)) {
+      return NextResponse.json({ error: 'Informe a chave de 8 caracteres exibida no app ou uma chave legada válida.' }, { status: 400 });
     }
     const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
     const devices = session.role === 'master'

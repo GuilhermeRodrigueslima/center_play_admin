@@ -22,7 +22,7 @@ type DeviceCredentials = {
 };
 
 const legacyKeyPattern = /^(?:[a-f0-9]{64}|\d{6})$/i;
-const secureKeyPattern = /^[A-Z0-9]{6,64}$/i;
+const secureKeyPattern = /^(?:[A-Z0-9]{8}|[A-F0-9]{64}|\d{6})$/i;
 
 export function normalizeDeviceCredentials(input: DeviceCredentials) {
   const macAddress = String(input.macAddress || '').toUpperCase().trim();

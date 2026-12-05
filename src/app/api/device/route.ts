@@ -24,8 +24,8 @@ export async function POST(req: Request) {
     if (!macAddress) return NextResponse.json({ error: 'macAddress is required' }, { status: 400 });
     const cleanMac = String(macAddress).toUpperCase().trim();
     const cleanDeviceKey = typeof deviceKey === 'string' ? deviceKey.toUpperCase().trim() : '';
-    if (!/^[A-Z0-9]{6,64}$/i.test(cleanDeviceKey)) {
-      return NextResponse.json({ error: 'Informe a chave exibida no app (6 a 12 caracteres alfanuméricos ou chave legada).' }, { status: 400 });
+    if (!/^(?:[A-Z0-9]{8}|[A-F0-9]{64}|[0-9]{6})$/i.test(cleanDeviceKey)) {
+      return NextResponse.json({ error: 'Informe a chave de 8 caracteres exibida no app ou uma chave legada válida.' }, { status: 400 });
     }
     const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
     const owner = session.role === 'master' ? null : session.resellerId;

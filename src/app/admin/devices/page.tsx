@@ -719,13 +719,13 @@ export default function DevicesPage() {
                   <input
                     type="text"
                     required
-                    pattern="(?:[A-Fa-f0-9]{64}|[0-9]{6})"
-                    title="Copie a chave exibida no app (normalmente 64 caracteres hexadecimais)."
+                    pattern="(?:[A-Za-z0-9]{8}|[A-Fa-f0-9]{64}|[0-9]{6})"
+                    title="Informe a chave de 8 caracteres exibida no app ou uma chave legada válida."
                     value={form.deviceKey}
                     onChange={(e) => setForm({ ...form, deviceKey: e.target.value })}
                     className="w-full px-3 py-2.5 bg-[#222] border border-[#444] rounded-lg text-white text-sm"
                   />
-                  <p className="mt-1 text-[10px] text-gray-500">Use a chave mostrada junto ao MAC na tela inicial do app; não gere outra.</p>
+                  <p className="mt-1 text-[10px] text-gray-500">Digite os 8 caracteres da chave mostrada no app. Chaves antigas continuam aceitas.</p>
                 </div>
               </div>
 
