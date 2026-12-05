@@ -48,3 +48,29 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: error?.message || 'Database error' }, { status: 500 });
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    const session = await getPanelSession();
+    if (!session || session.role !== 'master') {
+      return NextResponse.json({ error: 'Acesso restrito ao master' }, { status: 403 });
+    }
+    await ensureContentViewTable();
+    const body = await req.json().catch(() => ({}));
+    const ids: string[] = Array.isArray(body?.ids)
+      ? body.ids.map((v: unknown) => String(v)).filter(Boolean)
+      : body?.id
+        ? [String(body.id)]
+        : [];
+
+    if (ids.length === 0) {
+      return NextResponse.json({ error: 'Informe ao menos um id para remover' }, { status: 400 });
+    }
+
+    await sql`DELETE FROM "ContentView" WHERE "id" = ANY(${ids})`;
+    return NextResponse.json({ success: true, deleted: ids.length });
+  } catch (error: any) {
+    console.error('Error deleting trending content:', error);
+    return NextResponse.json({ error: error?.message || 'Database error' }, { status: 500 });
+  }
+}
