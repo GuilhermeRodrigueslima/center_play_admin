@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getPanelSession } from '@/lib/admin-session';
+import { parseExpiryInputToIso } from '@/lib/expiry';
 
 async function sessionOrUnauthorized() {
   const session = await getPanelSession();
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'username, password, and xtreamUrl are required' }, { status: 400 });
     }
     const generatedId = 'cli_' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-    const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
+    const expDate = parseExpiryInputToIso(expiresAt);
     const inserted = session.role === 'master'
       ? await sql`
           INSERT INTO "Client" ("id", "username", "password", "name", "xtreamUrl", "expiresAt", "notes", "isActive", "createdAt", "updatedAt")

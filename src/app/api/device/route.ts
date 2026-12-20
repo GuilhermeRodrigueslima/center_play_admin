@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getPanelSession } from '@/lib/admin-session';
+import { parseExpiryInputToIso } from '@/lib/expiry';
 
 export async function GET() {
   const session = await getPanelSession();
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
     if (!/^(?:[A-Z0-9]{8}|[A-F0-9]{64}|[0-9]{6})$/i.test(cleanDeviceKey)) {
       return NextResponse.json({ error: 'Informe a chave de 8 caracteres exibida no app ou uma chave legada válida.' }, { status: 400 });
     }
-    const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
+    const expDate = parseExpiryInputToIso(expiresAt);
     const owner = session.role === 'master' ? null : session.resellerId;
     const rows = await sql`
       INSERT INTO "Device" ("id", "macAddress", "deviceKey", "name", "xtreamUrl", "username", "password", "expiresAt", "notes", "resellerId", "isActive", "createdAt", "updatedAt", "lastSeenAt")

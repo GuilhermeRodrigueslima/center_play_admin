@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getPanelSession } from '@/lib/admin-session';
+import { parseExpiryInputToIso } from '@/lib/expiry';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getPanelSession();
@@ -9,7 +10,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const body = await req.json();
     const { username, password, name, xtreamUrl, isActive, expiresAt, notes } = body;
-    const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
+    const expDate = parseExpiryInputToIso(expiresAt);
     const updated = session.role === 'master'
       ? await sql`UPDATE "Client" SET "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} RETURNING *`
       : await sql`UPDATE "Client" SET "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} AND "resellerId" = ${session.resellerId ?? ''} RETURNING *`;

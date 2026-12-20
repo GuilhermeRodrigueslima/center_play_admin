@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authenticateOrRegisterDevice, type DeviceRecord } from '@/lib/device-auth';
 import { areResellerClientsActive } from '@/lib/reseller-schema';
+import { isExpiredTimestamp } from '@/lib/expiry';
 
 export async function POST(req: Request) {
   try {
@@ -33,8 +34,7 @@ export async function POST(req: Request) {
       }, { status: 403 });
     }
 
-    const expiry = device.expiresAt == null ? null : new Date(device.expiresAt).getTime();
-    if (expiry !== null && (!Number.isFinite(expiry) || expiry < Date.now())) {
+    if (isExpiredTimestamp(device.expiresAt)) {
       return NextResponse.json({
         activated: false,
         macAddress: device.macAddress,

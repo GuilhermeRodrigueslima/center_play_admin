@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getPanelSession } from '@/lib/admin-session';
+import { parseExpiryInputToIso } from '@/lib/expiry';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getPanelSession();
@@ -13,7 +14,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!/^(?:[A-Z0-9]{8}|[A-F0-9]{64}|[0-9]{6})$/i.test(cleanDeviceKey)) {
       return NextResponse.json({ error: 'Informe a chave de 8 caracteres exibida no app ou uma chave legada válida.' }, { status: 400 });
     }
-    const expDate = expiresAt ? new Date(expiresAt).toISOString() : null;
+    const expDate = parseExpiryInputToIso(expiresAt);
     const devices = session.role === 'master'
       ? await sql`UPDATE "Device" SET "deviceKey" = ${cleanDeviceKey}, "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} RETURNING *`
       : await sql`UPDATE "Device" SET "deviceKey" = ${cleanDeviceKey}, "name" = COALESCE(${name}, "name"), "xtreamUrl" = COALESCE(${xtreamUrl}, "xtreamUrl"), "username" = COALESCE(${username}, "username"), "password" = COALESCE(${password}, "password"), "isActive" = COALESCE(${isActive}, "isActive"), "expiresAt" = ${expDate}, "notes" = COALESCE(${notes}, "notes"), "updatedAt" = NOW() WHERE "id" = ${id} AND "resellerId" = ${session.resellerId ?? ''} RETURNING *`;

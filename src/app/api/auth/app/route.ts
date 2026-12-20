@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { areResellerClientsActive, ensureResellerSchema } from '@/lib/reseller-schema';
+import { isExpiredTimestamp } from '@/lib/expiry';
 
 export async function POST(req: Request) {
   try {
@@ -26,8 +27,7 @@ export async function POST(req: Request) {
       const client = clients[0];
       if (client.password !== cleanPass) return NextResponse.json({ error: 'Usuário ou senha incorretos.', code: 'INVALID_CREDENTIALS' }, { status: 401 });
       if (client.isActive !== true) return NextResponse.json({ error: 'Esta conta está suspensa pelo administrador.', code: 'CLIENT_DISABLED' }, { status: 403 });
-      const clientExpiry = client.expiresAt == null ? null : new Date(client.expiresAt).getTime();
-      if (clientExpiry !== null && (!Number.isFinite(clientExpiry) || clientExpiry < Date.now())) {
+      if (isExpiredTimestamp(client.expiresAt)) {
         return NextResponse.json({ error: 'A assinatura desta conta expirou.', code: 'CLIENT_EXPIRED' }, { status: 403 });
       }
       if (!(await areResellerClientsActive(client.resellerId))) {
@@ -50,8 +50,7 @@ export async function POST(req: Request) {
       const device = devices[0];
       if (device.password !== cleanPass) return NextResponse.json({ error: 'Usuário ou senha incorretos.', code: 'INVALID_CREDENTIALS' }, { status: 401 });
       if (device.isActive !== true) return NextResponse.json({ error: 'Dispositivo bloqueado pelo administrador.', code: 'DEVICE_DISABLED' }, { status: 403 });
-      const deviceExpiry = device.expiresAt == null ? null : new Date(device.expiresAt).getTime();
-      if (deviceExpiry !== null && (!Number.isFinite(deviceExpiry) || deviceExpiry < Date.now())) {
+      if (isExpiredTimestamp(device.expiresAt)) {
         return NextResponse.json({ error: 'A assinatura deste dispositivo expirou.', code: 'DEVICE_EXPIRED' }, { status: 403 });
       }
       if (!(await areResellerClientsActive(device.resellerId))) {

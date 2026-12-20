@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authenticateOrRegisterDevice } from '@/lib/device-auth';
 import { areResellerClientsActive } from '@/lib/reseller-schema';
+import { isExpiredTimestamp } from '@/lib/expiry';
 
 export async function POST(req: Request) {
   try {
@@ -17,8 +18,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid device credentials' }, { status: 401 });
     }
     const resellerActive = await areResellerClientsActive(device.resellerId);
-    const expiry = device.expiresAt == null ? null : new Date(device.expiresAt).getTime();
-    const expired = expiry !== null && (!Number.isFinite(expiry) || expiry < Date.now());
+    const expired = isExpiredTimestamp(device.expiresAt);
     if (!device.isActive || expired || !resellerActive) {
       return NextResponse.json({
         activated: false,
