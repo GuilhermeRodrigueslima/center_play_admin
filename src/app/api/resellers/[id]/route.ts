@@ -68,6 +68,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (hasPrice && (body.monthlyPrice === null || String(body.monthlyPrice).trim() === '' || !Number.isFinite(price) || price! < 0)) {
       return NextResponse.json({ error: 'O valor mensal deve ser um número igual ou maior que zero' }, { status: 400 });
     }
+    const hasMaxClients = Object.prototype.hasOwnProperty.call(body, 'maxClients');
+    const maxClients = hasMaxClients && body.maxClients !== null && String(body.maxClients).trim() !== ''
+      ? Math.max(0, Math.floor(Number(body.maxClients)))
+      : null;
+    if (hasMaxClients && maxClients !== null && !Number.isFinite(maxClients)) {
+      return NextResponse.json({ error: 'Limite de clientes inválido' }, { status: 400 });
+    }
     if (body.isActive !== undefined && typeof body.isActive !== 'boolean') {
       return NextResponse.json({ error: 'Status inválido' }, { status: 400 });
     }
@@ -82,9 +89,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         "name" = COALESCE(${body.name ?? null}, "name"),
         "notes" = COALESCE(${body.notes ?? null}, "notes"),
         "monthlyPrice" = COALESCE(${price}, "monthlyPrice"),
+        "maxClients" = CASE WHEN ${hasMaxClients} THEN ${maxClients} ELSE "maxClients" END,
         "updatedAt" = NOW()
       WHERE "id" = ${id}
-      RETURNING "id", "username", "name", "isActive", "notes", "monthlyPrice", "subscriptionExpiresAt", "lastRenewalAt", "lastPaymentAt", "lastPaymentAmount", "lastRenewalType", "createdAt"
+      RETURNING "id", "username", "name", "isActive", "notes", "monthlyPrice", "maxClients", "subscriptionExpiresAt", "lastRenewalAt", "lastPaymentAt", "lastPaymentAmount", "lastRenewalType", "createdAt"
     `;
     if (!rows[0]) return NextResponse.json({ error: 'Revendedor não encontrado' }, { status: 404 });
     return NextResponse.json(rows[0]);

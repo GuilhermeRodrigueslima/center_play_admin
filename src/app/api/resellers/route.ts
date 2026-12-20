@@ -7,7 +7,7 @@ export async function GET() {
   const session = await getPanelSession();
   if (!session || session.role !== 'master') return NextResponse.json({ error: 'Acesso restrito ao master' }, { status: 403 });
   await ensureResellerSchema();
-  const rows = await sql`SELECT "id", "username", "name", "isActive", "notes", "monthlyPrice", "subscriptionExpiresAt", "lastRenewalAt", "lastPaymentAt", "lastPaymentAmount", "lastRenewalType", "createdAt" FROM "Reseller" ORDER BY "createdAt" DESC`;
+  const rows = await sql`SELECT "id", "username", "name", "isActive", "notes", "monthlyPrice", "maxClients", "subscriptionExpiresAt", "lastRenewalAt", "lastPaymentAt", "lastPaymentAmount", "lastRenewalType", "createdAt" FROM "Reseller" ORDER BY "createdAt" DESC`;
   return NextResponse.json({ items: rows, serverNow: new Date().toISOString() });
 }
 

@@ -180,6 +180,16 @@ export default function ClientsPage() {
     showToast('Dados copiados para o WhatsApp!');
   };
 
+  const addHoursToExpiry = (hours: number, isEdit: boolean) => {
+    const target = new Date(Date.now() + hours * 60 * 60 * 1000);
+    const dateStr = toDateTimeLocalInput(target);
+    if (isEdit) {
+      setEditForm(prev => ({ ...prev, expiresAt: dateStr }));
+    } else {
+      setAddForm(prev => ({ ...prev, expiresAt: dateStr }));
+    }
+  };
+
   const addDaysToExpiry = (days: number, isEdit: boolean) => {
     const current = isEdit ? editForm.expiresAt : addForm.expiresAt;
     const base = current ? new Date(current) : new Date();
@@ -698,7 +708,10 @@ export default function ClientsPage() {
             <div style={{ marginBottom: '14px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
                 <label style={labelStyle}>Data de Vencimento</label>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                  <button type="button" onClick={() => addHoursToExpiry(2, false)} style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd', fontSize: '0.7rem', padding: '2px 7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+2h</button>
+                  <button type="button" onClick={() => addHoursToExpiry(6, false)} style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd', fontSize: '0.7rem', padding: '2px 7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+6h</button>
+                  <button type="button" onClick={() => addHoursToExpiry(24, false)} style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd', fontSize: '0.7rem', padding: '2px 7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+24h</button>
                   <button type="button" onClick={() => addDaysToExpiry(30, false)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+30d</button>
                   <button type="button" onClick={() => addDaysToExpiry(90, false)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+90d</button>
                   <button type="button" onClick={() => addDaysToExpiry(365, false)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+1 ano</button>
@@ -765,7 +778,10 @@ export default function ClientsPage() {
             <div style={{ marginBottom: '14px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
                 <label style={labelStyle}>Data de Vencimento</label>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                  <button type="button" onClick={() => addHoursToExpiry(2, true)} style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd', fontSize: '0.7rem', padding: '2px 7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+2h</button>
+                  <button type="button" onClick={() => addHoursToExpiry(6, true)} style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd', fontSize: '0.7rem', padding: '2px 7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+6h</button>
+                  <button type="button" onClick={() => addHoursToExpiry(24, true)} style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd', fontSize: '0.7rem', padding: '2px 7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+24h</button>
                   <button type="button" onClick={() => addDaysToExpiry(30, true)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+30d</button>
                   <button type="button" onClick={() => addDaysToExpiry(90, true)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+90d</button>
                   <button type="button" onClick={() => addDaysToExpiry(365, true)} style={{ background: '#252530', border: '1px solid #444', color: '#c084fc', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}>+1 ano</button>

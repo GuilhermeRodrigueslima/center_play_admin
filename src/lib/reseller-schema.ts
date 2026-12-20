@@ -23,6 +23,7 @@ export function ensureResellerSchema() {
       await sql`ALTER TABLE "Reseller" ADD COLUMN IF NOT EXISTS "lastPaymentAt" TIMESTAMP(3)`;
       await sql`ALTER TABLE "Reseller" ADD COLUMN IF NOT EXISTS "lastPaymentAmount" NUMERIC(10,2)`;
       await sql`ALTER TABLE "Reseller" ADD COLUMN IF NOT EXISTS "lastRenewalType" TEXT`;
+      await sql`ALTER TABLE "Reseller" ADD COLUMN IF NOT EXISTS "maxClients" INTEGER`;
       await sql`ALTER TABLE "Client" ADD COLUMN IF NOT EXISTS "resellerId" TEXT`;
       await sql`ALTER TABLE "Device" ADD COLUMN IF NOT EXISTS "resellerId" TEXT`;
     })().catch((error) => {

@@ -32,6 +32,21 @@ export async function POST(req: Request) {
     }
     const generatedId = 'cli_' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     const expDate = parseExpiryInputToIso(expiresAt);
+
+    if (session.role === 'reseller' && session.resellerId) {
+      const limitRows = await sql`SELECT "maxClients" FROM "Reseller" WHERE "id" = ${session.resellerId} LIMIT 1`;
+      const maxClients = limitRows[0]?.maxClients != null ? Number(limitRows[0].maxClients) : null;
+      if (maxClients !== null && Number.isFinite(maxClients) && maxClients > 0) {
+        const countRows = await sql`SELECT COUNT(*)::int AS total FROM "Client" WHERE "resellerId" = ${session.resellerId}`;
+        const existingUser = await sql`SELECT 1 FROM "Client" WHERE "username" = ${username.trim()} AND "resellerId" = ${session.resellerId} LIMIT 1`;
+        if (existingUser.length === 0 && (countRows[0]?.total ?? 0) >= maxClients) {
+          return NextResponse.json(
+            { error: `Limite do plano atingido (${maxClients} clientes). Fale com o administrador para aumentar seu limite.` },
+            { status: 403 }
+          );
+        }
+      }
+    }
     const inserted = session.role === 'master'
       ? await sql`
           INSERT INTO "Client" ("id", "username", "password", "name", "xtreamUrl", "expiresAt", "notes", "isActive", "createdAt", "updatedAt")
