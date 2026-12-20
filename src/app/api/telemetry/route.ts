@@ -4,18 +4,20 @@ import { getPanelSession } from '@/lib/admin-session';
 
 export async function POST(req: Request) {
   try {
-    const { macAddress, ping } = await req.json();
+    const { macAddress, profileName } = await req.json();
 
     if (!macAddress) {
       return NextResponse.json({ error: 'MAC Address é obrigatório' }, { status: 400 });
     }
 
     const cleanMac = String(macAddress).toUpperCase().trim();
+    const cleanProfile = typeof profileName === 'string' && profileName.trim().length > 0 ? profileName.trim() : null;
 
-    // 1. Atualiza o lastSeenAt do dispositivo
+    // 1. Atualiza o lastSeenAt (e o nome do perfil ativo, se enviado) do dispositivo
     const devices = await sql`
       UPDATE "Device"
-      SET "lastSeenAt" = NOW()
+      SET "lastSeenAt" = NOW(),
+          "name" = COALESCE(${cleanProfile}, "name")
       WHERE "macAddress" = ${cleanMac}
       RETURNING "id"
     `;
